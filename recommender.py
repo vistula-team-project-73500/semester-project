@@ -1,20 +1,3 @@
-"""
-Movie Recommendation Engine - Grade 5 Version
-
-Advanced features:
-- PostgreSQL/Supabase integration with practical SQL operations
-- AI-powered recommendations with free model APIs
-- User authentication and accounts
-- Search and favorites functionality
-- Comprehensive unit tests
-- Robust error handling
-- Reproducible deployment
-
-Eligible for grade 5: practical SQL, substantial technical challenge,
-high-quality implementation, clear architecture, reproducible public deployment,
-very good individual defence.
-"""
-
 import csv
 import math
 import hashlib
@@ -30,7 +13,12 @@ try:
 except ImportError:
     SKLEARN_AVAILABLE = False
 
-DATA_DIR = Path(__file__).resolve().parent.parent / "data"
+# Project root is two levels up from src/
+_PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
+
+def _get_data_path(filename):
+    """Get absolute path to data file, works from any directory."""
+    return _PROJECT_ROOT / "data" / filename
 
 
 # ==========================================
@@ -514,7 +502,11 @@ class RecommendationEngine:
     """
     
     def __init__(self, movies, ratings, db_manager: DatabaseManager = None, ai_assistant: AIAssistant = None):
-        self.movies = {m["movie_id"]: m for m in movies}
+        # Handle movies being a dict (from load_movies_from_csv) or list
+        if isinstance(movies, dict):
+            self.movies = movies  # Already a dict {id: movie_dict}
+        else:
+            self.movies = {m["movie_id"]: m for m in movies}
         self.ratings = ratings
         self.db = db_manager
         self.ai = ai_assistant
@@ -907,7 +899,8 @@ def demo_grade5_system():
     print(f"\n4. SEARCH ('Matrix'):")
     search_recs = engine.search_movies("Matrix")
     for rec in search_recs[:3]:
-        print(f"   🔍 {rec['title']} ({', '.join(rec.get('genres', [])})")
+        genres_str = ", ".join(rec.get("genres", []))
+        print(f"   \U0001f50d {rec['title']} ({genres_str})")
     
     # 5. Favorites
     print(f"\n5. USER FAVORITES (User 1):")
