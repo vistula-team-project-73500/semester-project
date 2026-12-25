@@ -1,0 +1,16 @@
+movie_id,title,genres,poster_url
+1,The Matrix,Action|Sci-Fi,https://vistula-team-project-73500.github.io/ml-recommendation-presentation/images/the-matrix.jpg
+2,John Wick,Action|Thriller,https://vistula-team-project-73500.github.io/ml-recommendation-presentation/images/john-wick.jpg
+3,Inception,Action|Sci-Fi|Thriller,https://vistula-team-project-73500.github.io/ml-recommendation-presentation/images/inception.jpg
+4,The Notebook,Romance|Drama,https://vistula-team-project-73500.github.io/ml-recommendation-presentation/images/the-notebook.jpg
+5,Pride and Prejudice,Romance|Drama,https://vistula-team-project-73500.github.io/ml-recommendation-presentation/images/pride-and-prejudice.jpg
+6,Interstellar,Sci-Fi|Drama,https://vistula-team-project-73500.github.io/ml-recommendation-presentation/images/interstellar.jpg
+7,The Dark Knight,Action|Crime|Drama,https://vistula-team-project-73500.github.io/ml-recommendation-presentation/images/the-dark-knight.jpg
+8,Toy Story,Animation|Family|Comedy,https://vistula-team-project-73500.github.io/ml-recommendation-presentation/images/toy-story.jpg
+9,Finding Nemo,Animation|Family|Adventure,https://vistula-team-project-73500.github.io/ml-recommendation-presentation/images/finding-nemo.jpg
+10,The Hangover,Comedy,https://vistula-team-project-73500.github.io/ml-recommendation-presentation/images/the-hangover.jpg
+11,Avengers,Action|Sci-Fi|Adventure,https://vistula-team-project-73500.github.io/ml-recommendation-presentation/images/avengers.jpg
+12,Titanic,Romance|Drama,https://vistula-team-project-73500.github.io/ml-recommendation-presentation/images/titanic.jpg
+13,Shutter Island,Thriller|Drama|Mystery,https://vistula-team-project-73500.github.io/ml-recommendation-presentation/images/shutter-island.jpg
+14,The Godfather,Crime|Drama,https://vistula-team-project-73500.github.io/ml-recommendation-presentation/images/the-godfather.jpg
+15,Inside Out,Animation|Family|Comedy,https://vistula-team-project-73500.github.io/ml-recommendation-presentation/images/inside-out.jpg
