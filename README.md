@@ -1,10 +1,8 @@
-﻿# Movie Recommendation System - Grade 5 Semester Project
+﻿# Movie Recommendation System - Semester Project
 
 ## 🎓 Project Overview
 
 This project implements a **Grade 5** movie recommendation system as part of the Semester Project – Team Project IT course. It is eligible for the highest grade (5.0) due to its substantial technical extension, practical SQL operations, AI integration, and comprehensive testing.
-
-**Deadline:** Saturday, 2 January 2027, 23:59 (Warsaw time)
 
 ## 👥 Team and Authors
 
