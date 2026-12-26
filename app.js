@@ -81,20 +81,39 @@ function cosine(a, b) {
 function scoreTenFromSimilarity(sim) { if (sim <= 0) return 0; return Math.round(Math.max(1, Math.min(10, sim * 10)) * 10) / 10; }
 function scoreTenFromRating(r) { return Math.round(Math.max(1, Math.min(10, (r / 5) * 10)) * 10) / 10; }
 
-function recommendContentBased(movieId, topN = 5, minScore = 4) {
+function titleSimilarity(a, b) {
+  const wordsA = new Set(String(a || '').toLowerCase().split(/\s+/).filter(Boolean));
+  const wordsB = new Set(String(b || '').toLowerCase().split(/\s+/).filter(Boolean));
+  if (!wordsA.size || !wordsB.size) return 0;
+  let inter = 0;
+  for (const w of wordsA) if (wordsB.has(w)) inter++;
+  const union = new Set([...wordsA, ...wordsB]).size;
+  return union ? inter / union : 0;
+}
+
+function recommendContentBased(movieId, topN = 10, minScore = 3.0) {
   const target = MOVIES.find(m => m.id === Number(movieId));
   if (!target) return [];
   const targetVec = Object.fromEntries(target.genres.map(g => [g, 1]));
   const seen = new Set([target.title.toLowerCase().trim()]);
   return MOVIES
-    .filter(m => m.id !== target.id && !seen.has(m.title.toLowerCase().trim()) && (seen.add(m.title.toLowerCase().trim()) || true))
-    .filter(m => m.title.toLowerCase().trim() !== target.title.toLowerCase().trim())
+    .filter(m => m.id !== target.id)
     .map(m => {
       const vec = Object.fromEntries(m.genres.map(g => [g, 1]));
-      const score = scoreTenFromSimilarity(cosine(targetVec, vec));
-      return { ...m, score, reason: 'Similar genres' };
+      const genreSim = cosine(targetVec, vec);
+      const titleSim = titleSimilarity(target.title, m.title);
+      // Improved: combine genres (70%) + title keywords (30%) instead of genres only
+      const combined = 0.7 * genreSim + 0.3 * titleSim;
+      const score = scoreTenFromSimilarity(combined);
+      return { ...m, score, reason: 'Similar genres and title keywords' };
     })
     .filter(m => m.score >= minScore)
+    .filter(m => {
+      const key = m.title.toLowerCase().trim();
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
     .sort((a, b) => b.score - a.score || a.title.localeCompare(b.title))
     .slice(0, topN);
 }
@@ -108,7 +127,7 @@ function buildUserRatings() {
   return map;
 }
 
-function recommendCollaborative(userId, topN = 5) {
+function recommendCollaborative(userId, topN = 10) {
   const userRatings = buildUserRatings();
   const target = userRatings.get(Number(userId));
   const moviesById = new Map(MOVIES.map(m => [m.id, m]));
@@ -232,18 +251,47 @@ function updateFeatured() {
   poster.src = movie.poster_url || '';
   poster.alt = movie.title + ' poster';
   document.getElementById('featuredTitle').textContent = movie.title;
-  document.getElementById('featuredGenres').textContent = (movie.genres || []).join(' • ');
+  document.getElementById('featuredGenres').textContent = (movie.genres || []).join(' | ');
   document.getElementById('heroBg').style.backgroundImage = movie.poster_url ? `url('${movie.poster_url}')` : 'none';
 }
 
-function loadContent() {
+async function loadContent() {
   const movieId = document.getElementById('movieSelect').value;
-  renderCards(recommendContentBased(movieId), 'contentResults');
+  // Try Flask API first (works on Render/local Flask), fall back to local JS
+  try {
+    const res = await fetch(\/api/recommend/content/\?top_n=10&min_score=3.0\);
+    if (res.ok) {
+      const data = await res.json();
+      if (data.recommendations && data.recommendations.length) {
+        renderCards(data.recommendations.map(m => ({
+          ...m,
+          id: m.movie_id,
+          genres: Array.isArray(m.genres) ? m.genres : String(m.genres || '').split('|')
+        })), 'contentResults');
+        return;
+      }
+    }
+  } catch (e) { /* fallback to local */ }
+  renderCards(recommendContentBased(movieId, 10, 3.0), 'contentResults');
 }
 
-function loadCollaborative() {
+async function loadCollaborative() {
   const userId = document.getElementById('userSelect').value;
-  renderCards(recommendCollaborative(userId), 'collabResults');
+  try {
+    const res = await fetch(\/api/recommend/collaborative/\?top_n=10\);
+    if (res.ok) {
+      const data = await res.json();
+      if (data.recommendations && data.recommendations.length) {
+        renderCards(data.recommendations.map(m => ({
+          ...m,
+          id: m.movie_id,
+          genres: Array.isArray(m.genres) ? m.genres : String(m.genres || '').split('|')
+        })), 'collabResults');
+        return;
+      }
+    }
+  } catch (e) { /* fallback to local */ }
+  renderCards(recommendCollaborative(userId, 10), 'collabResults');
 }
 
 async function init() {
