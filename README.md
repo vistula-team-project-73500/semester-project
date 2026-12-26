@@ -35,21 +35,21 @@ This semester project implements a **complete movie recommendation system** that
 
 ### Key Features
 
-- **25 movies** with genres and poster URLs (expanded from original 15)
-- **23 ratings** from 10 users (rating scale 1-5)
+- **15 movies** with genres and poster URLs (from the ML recommendation dataset)
+- **33 ratings** from 8 users (rating scale 1-5)
 - **User accounts**: Register, login, manage favorites
 - **Search functionality**: Search movies by title or genre
 - **Favorites system**: Users can save movies to their favorites list
 - **User authentication**: Register/login with persistent storage via PostgreSQL/Supabase
 - **Public deployment**: GitHub Pages (accessible at all times)
 - **Comprehensive documentation**: All required sections included
-- **15+ unit tests**: Verifying all functionality
+- **14 unit tests**: Verifying all functionality (all passing)
 - **Robust error handling**: Try/except throughout with graceful fallbacks
 
 ### Dataset
 
-- **25 movies** covering genres: Action, Sci-Fi, Thriller, Romance, Drama, Comedy, Animation, Crime, Fantasy, Math
-- **23 user ratings** from 10 users
+- **15 movies** covering genres: Action, Sci-Fi, Thriller, Romance, Drama, Comedy, Animation, Crime, Family, Adventure, Mystery
+- **33 user ratings** from 8 users
 - Movie posters hosted on GitHub Images CDN
 - **SQL database** via Supabase (PostgreSQL)
 
@@ -64,7 +64,11 @@ Complete API specification is available at the deployed instance. See the API se
 | **GitHub Repository** | https://github.com/vistula-team-project-73500/semester-project |
 | **Hosted Demo (GitHub Pages)** | https://vistula-team-project-73500.github.io/ml-recommendation-presentation/ |
 | **API Documentation** | See below |
+| **Render API (deploy & add URL)** | https://<your-service>.onrender.com (add after Render deploy) |
+| **API Health Check** | /api/health on the Render URL |
 | **Demo Video** | (to be added) |
+
+> **Important (grade > 3.5):** after deploying to Render, replace the Render placeholder with the real public URL and keep it in this README.
 
 ## 🏗️ Architecture
 
@@ -180,7 +184,7 @@ curl -X POST http://localhost:5000/api/users/1/favorites \
     }
     ...
   ],
-  "total": 25
+  "total": 15
 }
 
 # GET /api/recommend/content/1?top_n=5&min_score=3.0
@@ -204,9 +208,9 @@ curl -X POST http://localhost:5000/api/users/1/favorites \
 
 # GET /api/stats
 {
-  "total_movies": 25,
-  "total_ratings": 23,
-  "total_users": 10,
+  "total_movies": 15,
+  "total_ratings": 33,
+  "total_users": 8,
   "genre_distribution": {
     "Action": 12,
     "Sci-Fi": 9,
@@ -214,7 +218,7 @@ curl -X POST http://localhost:5000/api/users/1/favorites \
     ...
   },
   "recommendation_quality": {
-    "total_movies": 25,
+    "total_movies": 15,
     "recommended_movies": 18,
     "user_based_recs": 5,
     "content_based_recs": 5,
