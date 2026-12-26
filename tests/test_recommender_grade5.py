@@ -54,7 +54,7 @@ def test_basic_imports():
     )
 
     print("   ✅ All imports successful")
-    return True
+    return
 
 
 def test_movie_loading():
@@ -81,7 +81,7 @@ def test_movie_loading():
     assert "Action" in matrix["genres"], "The Matrix should have Action genre"
 
     print(f"   ✅ Loaded {len(movies)} movies correctly")
-    return True
+    return
 
 
 def test_ratings_loading():
@@ -106,7 +106,7 @@ def test_ratings_loading():
     assert len(user_ids) >= 3, f"Expected at least 3 users, got {len(user_ids)}"
 
     print(f"   ✅ Loaded {len(ratings)} ratings from {len(user_ids)} users")
-    return True
+    return
 
 
 def test_cosine_similarity():
@@ -128,7 +128,7 @@ def test_cosine_similarity():
     assert sim_orth < 0.5, "Orthogonal genres should have low similarity"
 
     print(f"   ✅ Cosine similarity works: Action/Sci-Fi vs Action/Thrill = {sim:.3f}")
-    return True
+    return
 
 
 def test_simple_title_similarity():
@@ -145,7 +145,7 @@ def test_simple_title_similarity():
     assert isinstance(result, dict) or isinstance(result, float), "Title similarity should return numeric"
 
     print("   ✅ Title similarity computation works")
-    return True
+    return
 
 
 def _simple_title_based_similarity(target, movies_dataset):
@@ -184,7 +184,7 @@ def test_recommendation_engine_creation():
     assert len(engine.movies) > 0, "Engine has no movies"
 
     print(f"   ✅ Recommendation engine created with {len(engine.movies)} movies")
-    return True
+    return
 
 
 def test_content_based_recommendations():
@@ -214,7 +214,7 @@ def test_content_based_recommendations():
     assert "The Matrix" not in rec_titles, "Should not recommend the same movie"
 
     print(f"   ✅ Content-based: {len(recs)} recommendations, all valid")
-    return True
+    return
 
 
 def test_collaborative_recommendations():
@@ -242,7 +242,7 @@ def test_collaborative_recommendations():
     rec2_titles = [r["title"] for r in recs_user2]
 
     print(f"   ✅ Collaborative: {len(recs)} recs for user 1, {len(recs_user2)} for user 2")
-    return True
+    return
 
 
 def test_hybrid_recommendations():
@@ -262,7 +262,7 @@ def test_hybrid_recommendations():
     rec_titles = [r["title"] for r in recs]
 
     print(f"   ✅ Hybrid: {len(recs)} recommendations with mixed sources")
-    return True
+    return
 
 
 def test_search_functionality():
@@ -283,7 +283,7 @@ def test_search_functionality():
     thriller_results = engine.search_movies("Thriller")
 
     print(f"   ✅ Search: found {len(search_results)} results for 'Matrix'")
-    return True
+    return
 
 
 def test_favorites_functionality():
@@ -298,7 +298,7 @@ def test_favorites_functionality():
     assert favs is not None, "Favorites should return a list"
 
     print(f"   ✅ Favorites: {len(favs)} favorites manageable")
-    return True
+    return
 
 
 def test_evaluation_metrics():
@@ -316,7 +316,7 @@ def test_evaluation_metrics():
     assert stats["total_movies"] > 0, "Should have movies"
 
     print(f"   ✅ Evaluation: {stats['total_movies']} movies, {stats['coverage_ratio']:.1%} coverage")
-    return True
+    return
 
 
 def test_ai_assistant():
@@ -336,7 +336,7 @@ def test_ai_assistant():
     assert sentiment in ["positive", "negative", "neutral"], f"Invalid sentiment: {sentiment}"
 
     print(f"   ✅ AI assistant: summary='{summary[:30]}...', sentiment={sentiment}")
-    return True
+    return
 
 
 def evalute_recommendation_system(movies, ratings, user_id=1):
@@ -406,7 +406,7 @@ def test_full_pipeline():
     assert len(eval_stats) > 0, "Evaluation should return data"
 
     print(f"   ✅ Pipeline: all {len(content_recs)} content, {len(collab_recs)} collab, {len(hybrid_recs)} hybrid recs")
-    return True
+    return
 
 
 def run_all_tests():

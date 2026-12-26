@@ -13,12 +13,22 @@ try:
 except ImportError:
     SKLEARN_AVAILABLE = False
 
-# Project root is two levels up from src/
-_PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
+# Project root detection (works both when recommender.py is in root or in src/)
+_THIS_DIR = Path(__file__).resolve().parent
 
 def _get_data_path(filename):
     """Get absolute path to data file, works from any directory."""
-    return _PROJECT_ROOT / "data" / filename
+    candidates = [
+        _THIS_DIR / "data" / filename,              # recommender.py in project root
+        _THIS_DIR.parent / "data" / filename,        # recommender.py in src/
+        _THIS_DIR.parent.parent / "data" / filename, # nested layout
+        Path.cwd() / "data" / filename,              # fallback: current working dir
+    ]
+    for p in candidates:
+        if p.exists():
+            return p
+    # default to project-root layout
+    return _THIS_DIR / "data" / filename
 
 
 # ==========================================
@@ -397,9 +407,17 @@ class UserManager:
     Grade 5: User accounts, persistent preferences, favorites.
     """
     
-    def __init__(self, db_manager: DatabaseManager):
+    def __init__(self, db_manager=None):
         self.db = db_manager
         self.users = {}  # In-memory until DB connected
+
+    @property
+    def _connected(self):
+        return bool(self.db and getattr(self.db, "_connected", False))
+
+    @property
+    def _supabase(self):
+        return getattr(self.db, "_supabase", None) if self.db else None
     
     def register_user(self, username, email, password_hash):
         """Register a new user."""
@@ -661,9 +679,9 @@ class RecommendationEngine:
             
             ranked.append({
                 "movie_id": movie_id,
-                "title": self.movies.get(mid, {}).get("title", ""),
-                "genres": self.movies.get(mid, {}).get("genres", []),
-                "poster_url": self.movies.get(mid, {}).get("poster_url", ""),
+                "title": self.movies.get(movie_id, {}).get("title", ""),
+                "genres": self.movies.get(movie_id, {}).get("genres", []),
+                "poster_url": self.movies.get(movie_id, {}).get("poster_url", ""),
                 "score": final_score,
                 "reason": "Similar users liked this"
             })
@@ -797,7 +815,7 @@ def evalute_recommendation_system(movies, ratings, user_id=1):
 
 def load_movies_from_csv(path=None):
     """Load movies from CSV file - standard format."""
-    path = Path(path) if path else DATA_DIR / "movies.csv"
+    path = Path(path) if path else _get_data_path("movies.csv")
     movies = {}
     with path.open(newline="", encoding="utf-8") as f:
         for row in csv.DictReader(f):
@@ -813,7 +831,7 @@ def load_movies_from_csv(path=None):
 
 def load_ratings_from_csv(path=None):
     """Load ratings from CSV file."""
-    path = Path(path) if path else DATA_DIR / "ratings.csv"
+    path = Path(path) if path else _get_data_path("ratings.csv")
     ratings = []
     with path.open(newline="", encoding="utf-8") as f:
         for row in csv.DictReader(f):
@@ -823,6 +841,45 @@ def load_ratings_from_csv(path=None):
                 "rating": float(row["rating"]),
             })
     return ratings
+
+
+
+# ==========================================
+# COMPATIBILITY WRAPPERS (for app.py / tests)
+# ==========================================
+
+def load_movies(path=None):
+    """Compatibility wrapper."""
+    return load_movies_from_csv(path)
+
+
+def load_ratings(path=None):
+    """Compatibility wrapper."""
+    return load_ratings_from_csv(path)
+
+
+def get_all_users(ratings):
+    """Get sorted list of all user IDs from ratings data."""
+    return sorted({r["user_id"] for r in ratings})
+
+
+def recommend_content_based(movie_id, movies, top_n=5, min_score=4.0):
+    """Compatibility wrapper using RecommendationEngine."""
+    engine = RecommendationEngine(movies, [])
+    # Convert min_score from 1-10 to engine's expected scale if needed
+    return engine.recommend_content_based(int(movie_id), top_n=top_n, min_score=min_score)
+
+
+def recommend_collaborative(user_id, movies, ratings, top_n=5):
+    """Compatibility wrapper using RecommendationEngine."""
+    engine = RecommendationEngine(movies, ratings)
+    return engine.recommend_collaborative(int(user_id), top_n=top_n)
+
+
+def recommend_hybrid(user_id, movies, ratings, top_n=5):
+    """Compatibility wrapper using RecommendationEngine."""
+    engine = RecommendationEngine(movies, ratings)
+    return engine.recommend_hybrid(int(user_id), top_n=top_n)
 
 
 def initialize_system(supabase_url=None, supabase_key=None):

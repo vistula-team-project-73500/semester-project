@@ -1,8 +1,10 @@
-﻿# Movie Recommendation System - Semester Project
+﻿# Movie Recommendation System - Grade 5 Semester Project
 
 ## 🎓 Project Overview
 
 This project implements a **Grade 5** movie recommendation system as part of the Semester Project – Team Project IT course. It is eligible for the highest grade (5.0) due to its substantial technical extension, practical SQL operations, AI integration, and comprehensive testing.
+
+**Deadline:** Saturday, 2 January 2027, 23:59 (Warsaw time)
 
 ## 👥 Team and Authors
 
@@ -402,3 +404,32 @@ Students should be prepared to explain:
 ---
 
 *This project was developed as part of the Semester Project – Team Project IT course. All code is original implementation with proper testing and documentation for grade 5 eligibility.*
+
+## ?? Render Deployment (Public API)
+
+This project includes 
+ender.yaml and Procfile for deployment on Render.
+
+### Steps
+1. Push this repository to GitHub.
+2. In Render, create a new **Blueprint** or **Web Service** from the repo.
+3. Render will use:
+   - Build command: pip install -r requirements.txt
+   - Start command: gunicorn app:app --bind 0.0.0.0:
+4. Add environment variables in Render:
+   - SUPABASE_URL = your Supabase project URL
+   - SUPABASE_KEY = your Supabase anon/publishable key
+5. Deploy and verify:
+   - GET /api/health
+   - GET /api/movies
+   - GET /api/recommend/content/1?top_n=5
+   - GET /api/recommend/hybrid/1?top_n=5
+
+After deployment, add your Render URL to the **Links** section at the top of this README (required for grade > 3.5).
+
+## ??? Supabase (Practical SQL)
+
+- SQL schema is in database.sql.
+- Configure credentials via environment variables (SUPABASE_URL, SUPABASE_KEY) or local config.json (see config.example.json).
+- When Supabase is configured, the API reports "database": "supabase" on /api/health and can store favorites in the avorites table (INSERT/SELECT/DELETE).
+- When Supabase is not configured, the app safely falls back to CSV data so the project still runs locally and in CI.
