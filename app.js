@@ -2,6 +2,9 @@ let movies = [];
 let moviesById = {};
 let selectedMovieId = null;
 let contentPreset = 'balanced';
+let watchlistIds = new Set();
+let authToken = localStorage.getItem('authToken') || '';
+let currentUser = null;
 
 const searchInput = document.getElementById('movieSearch');
 const suggestions = document.getElementById('suggestions');
@@ -14,12 +17,49 @@ const blendResults = document.getElementById('blendResults');
 
 function posterUrl(movie){ return movie.poster_url || movie.poster || ''; }
 function esc(s){ return String(s||'').replace(/[&<>"]/g, c=>({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;' }[c])); }
+function authHeaders() { return authToken ? { 'Authorization': `Bearer ${authToken}`, 'Content-Type': 'application/json' } : { 'Content-Type': 'application/json' }; }
+
+async function fetchJson(url, options={}) {
+  const res = await fetch(url, options);
+  const data = await res.json().catch(()=> ({}));
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  return data;
+}
+
+function setAuth(token, user) {
+  authToken = token || '';
+  currentUser = user || null;
+  if (authToken) localStorage.setItem('authToken', authToken); else localStorage.removeItem('authToken');
+  renderAuthState();
+}
+function openAuthModal(mode='login') {
+  const m = document.getElementById('authModal');
+  m.style.display = 'flex';
+  document.getElementById('authModalTitle').textContent = mode === 'login' ? 'Log in' : 'Create account';
+  document.getElementById('authModalSub').textContent = mode === 'login' ? 'Log in to save movies to your watchlist.' : 'Create an account to save movies to your watchlist.';
+  document.getElementById('authNameWrap').style.display = mode === 'login' ? 'none' : 'block';
+  document.getElementById('loginBtn').style.display = mode === 'login' ? 'inline-block' : 'none';
+  document.getElementById('registerBtn').style.display = mode === 'login' ? 'none' : 'inline-block';
+  const emailInput = document.getElementById('authEmail');
+  if (emailInput && !emailInput.value) emailInput.value = localStorage.getItem('savedEmail') || '';
+  document.getElementById('authModalStatus').textContent = '';
+}
+function closeAuthModal(){ document.getElementById('authModal').style.display='none'; }
+function renderAuthState() {
+  document.getElementById('accountLoggedOut').style.display = currentUser ? 'none' : 'block';
+  document.getElementById('accountLoggedIn').style.display = currentUser ? 'block' : 'none';
+  if (currentUser) {
+    document.getElementById('accountName').textContent = currentUser.name || 'User';
+    document.getElementById('accountEmail').textContent = currentUser.email || '';
+  }
+}
 
 function cardHtml(movie) {
   const genres = Array.isArray(movie.genres) ? movie.genres.join(', ') : (movie.genres || '');
   const reason = movie.reason || 'Recommended';
   const score = movie.score ?? '-';
   const desc = movie.description || '';
+  const inW = watchlistIds.has(Number(movie.movie_id));
   return `
     <article class="movie-card">
       <div class="poster-wrap"><img class="poster" src="${esc(posterUrl(movie))}" alt="${esc(movie.title)} poster" loading="lazy" onerror="this.onerror=null;this.src='https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?w=500&auto=format&fit=crop';"></div>
@@ -29,84 +69,150 @@ function cardHtml(movie) {
         <div class="movie-genres">${esc(genres)}</div>
         <div class="movie-meta">
           <span class="score">Match ${esc(score)}/10</span>
+          <button class="watch-btn ${inW ? 'active' : ''}" data-watch-id="${movie.movie_id}">${inW ? '♥ Saved' : '♡ Watchlist'}</button>
         </div>
         <div class="reason" style="margin-top:8px">${esc(reason)}</div>
       </div>
     </article>`;
 }
-
 function renderCards(target, items) {
   target.innerHTML = items.map(cardHtml).join('') || '<div class="muted">No recommendations found.</div>';
+  bindWatchButtons(target);
+}
+function bindWatchButtons(scope=document) {
+  scope.querySelectorAll('[data-watch-id]').forEach(btn => {
+    btn.onclick = async () => {
+      const id = Number(btn.getAttribute('data-watch-id'));
+      const adding = !watchlistIds.has(id);
+      if (!authToken) { openAuthModal('login'); return; }
+      try {
+        const res = await fetchJson(adding ? '/api/watchlist' : `/api/watchlist/${id}`, {
+          method: adding ? 'POST' : 'DELETE',
+          headers: authHeaders(),
+          body: adding ? JSON.stringify({ movie_id: id }) : undefined
+        });
+        watchlistIds = new Set((res.watchlist || []).map(Number));
+      } catch (e) {
+        console.warn(e);
+      }
+      refreshWatchButtons();
+      renderWatchlist();
+    };
+  });
+}
+function refreshWatchButtons() {
+  document.querySelectorAll('[data-watch-id]').forEach(btn => {
+    const id = Number(btn.getAttribute('data-watch-id'));
+    const inW = watchlistIds.has(id);
+    btn.classList.toggle('active', inW);
+    btn.textContent = inW ? '♥ Saved' : '♡ Watchlist';
+  });
 }
 
-async function fetchJson(url, options={}) {
-  const res = await fetch(url, options);
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  return res.json();
+async function loadWatchlist() {
+  const target = document.getElementById('watchlistList');
+  if (!authToken) { watchlistIds = new Set(); target.innerHTML = 'Log in to see your watchlist.'; renderAuthState(); return; }
+  try {
+    const data = await fetchJson('/api/watchlist', { headers: authHeaders() });
+    watchlistIds = new Set((data.watchlist || []).map(Number));
+    renderWatchlist(data.items || []);
+  } catch {
+    watchlistIds = new Set(); target.innerHTML = 'Could not load watchlist.'; 
+  }
+  renderAuthState();
+}
+function renderWatchlist(items=null) {
+  const target = document.getElementById('watchlistList');
+  if (!authToken) { target.innerHTML = 'Log in to see your watchlist.'; return; }
+  const list = items || [...watchlistIds].map(id => moviesById[id]).filter(Boolean);
+  if (!list.length) { target.innerHTML = '<span class="muted">No saved movies yet.</span>'; return; }
+  target.innerHTML = list.map(m => `
+    <div class="wl-item" data-movie-id="${m.movie_id}">
+      <img src="${esc(posterUrl(m))}" alt="${esc(m.title)}" onerror="this.style.display='none'">
+      <span>${esc(m.title)}</span>
+    </div>`).join('');
+  target.querySelectorAll('[data-movie-id]').forEach(el => el.addEventListener('click', () => selectMovie(Number(el.getAttribute('data-movie-id')))));
+}
+
+async function register() {
+  const name = document.getElementById('authName').value.trim();
+  const email = document.getElementById('authEmail').value.trim();
+  const password = document.getElementById('authPassword').value;
+  const status = document.getElementById('authModalStatus');
+  try {
+    const data = await fetchJson('/api/auth/register', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({name,email,password}) });
+    localStorage.setItem('savedEmail', data.user.email || email);
+    setAuth(data.token, data.user);
+    status.textContent = `Welcome, ${data.user.name}!`;
+    closeAuthModal();
+    await loadWatchlist();
+  } catch (e) { status.textContent = e.message || 'Register failed.'; }
+}
+async function login() {
+  const email = document.getElementById('authEmail').value.trim();
+  const password = document.getElementById('authPassword').value;
+  const status = document.getElementById('authModalStatus');
+  try {
+    const data = await fetchJson('/api/auth/login', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({email,password}) });
+    localStorage.setItem('savedEmail', data.user.email || email);
+    setAuth(data.token, data.user);
+    status.textContent = 'Logged in.';
+    closeAuthModal();
+    await loadWatchlist();
+  } catch (e) { status.textContent = e.message || 'Login failed.'; }
+}
+async function logout() {
+  setAuth('', null);
+  watchlistIds = new Set();
+  renderWatchlist([]);
+  document.getElementById('watchlistList').innerHTML = 'Log in to see your watchlist.';
+  refreshWatchButtons();
+}
+async function restoreSession() {
+  if (!authToken) { renderAuthState(); return; }
+  try {
+    const data = await fetchJson('/api/auth/me', { headers: authHeaders() });
+    currentUser = data.user;
+    setAuth(authToken, currentUser);
+  } catch {
+    setAuth('', null);
+  }
 }
 
 async function loadMovies() {
-  try {
-    const data = await fetchJson('/api/movies');
-    movies = data.movies || [];
-  } catch {
-    // fallback minimal list if API unavailable
-    movies = [];
-  }
-  moviesById = {};
-  movies.forEach(m => moviesById[m.movie_id] = m);
-  renderCatalog();
-  populateBlendSelects();
+  try { const data = await fetchJson('/api/movies'); movies = data.movies || []; } catch { movies = []; }
+  moviesById = {}; movies.forEach(m => moviesById[m.movie_id] = m);
+  renderCatalog(); populateBlendSelects();
 }
-
 function renderCatalog() {
   catalogEl.innerHTML = movies.map(m => `
     <div class="mini" data-movie-id="${m.movie_id}">
       <div class="poster-wrap"><img class="poster" src="${esc(posterUrl(m))}" alt="${esc(m.title)}" loading="lazy" onerror="this.onerror=null;this.src='https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?w=500&auto=format&fit=crop';"></div>
-      <div class="mini-body">
-        <h4>${esc(m.title)}</h4>
-        <p>${esc((m.genres||[]).slice(0,2).join(', '))}</p>
-      </div>
+      <div class="mini-body"><h4>${esc(m.title)}</h4><p>${esc((m.genres||[]).slice(0,2).join(', '))}</p></div>
     </div>`).join('');
-  catalogEl.querySelectorAll('[data-movie-id]').forEach(el => {
-    el.addEventListener('click', () => selectMovie(Number(el.getAttribute('data-movie-id'))));
-  });
+  catalogEl.querySelectorAll('[data-movie-id]').forEach(el => el.addEventListener('click', () => selectMovie(Number(el.getAttribute('data-movie-id')))));
 }
-
 function populateBlendSelects() {
   const opts = movies.map(m => `<option value="${m.movie_id}">${esc(m.title)}</option>`).join('');
-  blendA.innerHTML = opts;
-  blendB.innerHTML = opts;
+  blendA.innerHTML = opts; blendB.innerHTML = opts;
   if (movies[1]) blendB.value = String(movies[1].movie_id);
 }
-
 function showSuggestions(list) {
   if (!list.length) { suggestions.style.display='none'; suggestions.innerHTML=''; return; }
   suggestions.innerHTML = list.slice(0,8).map(m => `
     <div class="suggestion" data-id="${m.movie_id}">
-      <div><strong>${esc(m.title)}</strong></div>
-      <small>${esc((m.genres||[]).join(', '))}</small>
+      <div><strong>${esc(m.title)}</strong></div><small>${esc((m.genres||[]).join(', '))}</small>
     </div>`).join('');
   suggestions.style.display='block';
-  suggestions.querySelectorAll('.suggestion').forEach(el => {
-    el.addEventListener('click', () => selectMovie(Number(el.getAttribute('data-id'))));
-  });
+  suggestions.querySelectorAll('.suggestion').forEach(el => el.addEventListener('click', () => selectMovie(Number(el.getAttribute('data-id')))));
 }
-
 function filterMovies(query) {
-  const q = query.trim().toLowerCase();
-  if (!q) return [];
-  return movies.filter(m => {
-    const hay = `${m.title} ${(m.genres||[]).join(' ')} ${m.description||''}`.toLowerCase();
-    return hay.includes(q);
-  }).sort((a,b) => {
-    const at = a.title.toLowerCase().startsWith(q) ? 0 : 1;
-    const bt = b.title.toLowerCase().startsWith(q) ? 0 : 1;
-    return at-bt || a.title.localeCompare(b.title);
-  });
+  const q = query.trim().toLowerCase(); if (!q) return [];
+  return movies.filter(m => `${m.title} ${(m.genres||[]).join(' ')} ${m.description||''}`.toLowerCase().includes(q))
+    .sort((a,b)=>{ const at=a.title.toLowerCase().startsWith(q)?0:1; const bt=b.title.toLowerCase().startsWith(q)?0:1; return at-bt || a.title.localeCompare(b.title); });
 }
-
 function renderSelectedMovie(movie) {
+  const inW = watchlistIds.has(Number(movie.movie_id));
   selectedMovieEl.innerHTML = `
     <div class="selected">
       <div class="poster-wrap"><img class="poster" src="${esc(posterUrl(movie))}" alt="${esc(movie.title)}" onerror="this.onerror=null;this.src='https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?w=500&auto=format&fit=crop';"></div>
@@ -114,87 +220,74 @@ function renderSelectedMovie(movie) {
         <h3 style="margin:0 0 8px;font-size:30px">${esc(movie.title)}</h3>
         <p class="muted" style="margin:0 0 10px;line-height:1.7">${esc(movie.description || '')}</p>
         <div class="chips">${(movie.genres||[]).map(g=>`<span class="chip">${esc(g)}</span>`).join('')}</div>
+        <div style="margin-top:14px"><button class="watch-btn ${inW?'active':''}" data-watch-id="${movie.movie_id}">${inW?'♥ Saved to watchlist':'♡ Add to watchlist'}</button></div>
       </div>
     </div>`;
+  bindWatchButtons(selectedMovieEl);
   document.getElementById('followupQuestions').style.display = 'flex';
 }
-
 async function loadRecommendations() {
   if (!selectedMovieId) return;
   try {
     const data = await fetchJson(`/api/recommend/content/${selectedMovieId}?top_n=10&preset=${encodeURIComponent(contentPreset)}`);
     renderCards(recsEl, data.recommendations || []);
-  } catch (e) {
-    recsEl.innerHTML = '<div class="muted">Could not load recommendations.</div>';
-  }
+  } catch (e) { recsEl.innerHTML = '<div class="muted">Could not load recommendations.</div>'; }
 }
-
 function selectMovie(movieId) {
-  const movie = moviesById[movieId];
-  if (!movie) return;
+  const movie = moviesById[movieId]; if (!movie) return;
   selectedMovieId = movieId;
   searchInput.value = movie.title;
   suggestions.style.display = 'none';
   renderSelectedMovie(movie);
-  // sync blend selects
   blendA.value = String(movieId);
   loadRecommendations();
 }
-
 async function handleSearch() {
-  const q = searchInput.value.trim();
-  if (!q) return;
+  const q = searchInput.value.trim(); if (!q) return;
   const matches = filterMovies(q);
-  if (matches.length) {
-    selectMovie(matches[0].movie_id);
-  } else {
-    recsEl.innerHTML = '<div class="muted">No movie found. Try another title.</div>';
-  }
+  if (matches.length) selectMovie(matches[0].movie_id);
+  else recsEl.innerHTML = '<div class="muted">No movie found. Try another title.</div>';
 }
-
 async function blendMovies() {
-  const a = Number(blendA.value);
-  const b = Number(blendB.value);
+  const a = Number(blendA.value), b = Number(blendB.value);
   if (!a || !b) return;
   if (a === b) { blendResults.innerHTML = '<div class="muted">Pick two different movies.</div>'; return; }
   blendResults.innerHTML = '<div class="muted">Blending...</div>';
   try {
     const data = await fetchJson(`/api/recommend/blend?movie_a=${a}&movie_b=${b}&top_n=10&preset=${encodeURIComponent(contentPreset)}`);
     renderCards(blendResults, data.recommendations || []);
-  } catch (e) {
-    blendResults.innerHTML = '<div class="muted">Could not load blend recommendations.</div>';
-  }
+  } catch (e) { blendResults.innerHTML = '<div class="muted">Could not load blend recommendations.</div>'; }
 }
 
 function wire() {
-  searchInput.addEventListener('input', () => {
-    const list = filterMovies(searchInput.value);
-    showSuggestions(list);
-  });
+  searchInput.addEventListener('input', () => showSuggestions(filterMovies(searchInput.value)));
   searchInput.addEventListener('focus', () => showSuggestions(filterMovies(searchInput.value)));
-  document.addEventListener('click', (e) => {
-    if (!e.target.closest('.search-wrap')) suggestions.style.display='none';
-  });
+  document.addEventListener('click', (e) => { if (!e.target.closest('.search-wrap')) suggestions.style.display='none'; });
   searchInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); handleSearch(); } });
   document.getElementById('searchBtn').addEventListener('click', handleSearch);
-
   document.querySelectorAll('[data-preset]').forEach(btn => {
     btn.addEventListener('click', async () => {
       contentPreset = btn.getAttribute('data-preset') || 'balanced';
-      document.querySelectorAll('[data-preset]').forEach(b => b.classList.toggle('active', b.getAttribute('data-preset') === (btn.getAttribute('data-preset'))));
+      document.querySelectorAll('[data-preset]').forEach(b => b.classList.toggle('active', b.getAttribute('data-preset') === contentPreset));
       if (selectedMovieId) await loadRecommendations();
-      if (blendResults.innerHTML.trim()) await blendMovies().catch(()=>{});
+      if (blendResults.innerHTML.trim()) { try { await blendMovies(); } catch {} }
     });
   });
-
   document.getElementById('blendBtn').addEventListener('click', blendMovies);
+  document.getElementById('openLoginBtn').addEventListener('click', () => openAuthModal('login'));
+  document.getElementById('openRegisterBtn').addEventListener('click', () => openAuthModal('register'));
+  document.getElementById('closeAuthModal').addEventListener('click', closeAuthModal);
+  document.getElementById('authModal').addEventListener('click', (e)=>{ if(e.target.id==='authModal') closeAuthModal(); });
+  document.getElementById('loginBtn').addEventListener('click', login);
+  document.getElementById('registerBtn').addEventListener('click', register);
+  document.getElementById('logoutBtn').addEventListener('click', logout);
 }
 
 async function init() {
   await loadMovies();
   wire();
-  // default selection for convenience
+  await restoreSession();
+  await loadWatchlist();
   if (movies.length) selectMovie(movies[0].movie_id);
 }
-
 init();

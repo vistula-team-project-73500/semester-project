@@ -7,20 +7,24 @@
   <style>
     :root{--bg:#0f2029;--panel:rgba(16,44,58,.9);--line:rgba(255,255,255,.08);--text:#eef7fb;--muted:#a7c3cc;--accent:#2dd4bf;--accent2:#fb7185;--shadow:0 20px 50px rgba(0,0,0,.28);--radius:18px}
     *{box-sizing:border-box} body{margin:0;font-family:Inter,Segoe UI,Arial,sans-serif;color:var(--text);background:linear-gradient(180deg,#0d202b 0%,#102733 40%,#0f2430 100%);min-height:100vh}
-    .page{max-width:1320px;margin:0 auto;padding:28px 20px 50px}
+    .app{display:grid;grid-template-columns:280px minmax(0,1fr);min-height:100vh}
+    .sidebar{position:sticky;top:0;align-self:start;height:100vh;overflow:auto;padding:22px 18px;border-right:1px solid var(--line);background:rgba(9,28,38,.92);backdrop-filter:blur(10px)}
+    .brand{display:flex;align-items:center;gap:10px;margin-bottom:22px}.logo{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;background:rgba(45,212,191,.14);color:var(--accent);font-weight:900}
+    .brand h2{margin:0;font-size:22px}.brand p{margin:2px 0 0;color:var(--muted);font-size:12px}
+    .side-card{background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:14px}
+    .side-title{margin:0 0 10px;font-size:14px;color:#d8eaee}.muted{color:var(--muted);font-size:13px;line-height:1.6}
+    .main{padding:28px 24px 50px;max-width:1280px}
     .hero{background:linear-gradient(135deg,rgba(20,58,76,.95),rgba(10,34,45,.92));border:1px solid var(--line);border-radius:28px;padding:28px;box-shadow:var(--shadow)}
     .eyebrow{display:inline-block;padding:8px 14px;border-radius:999px;background:rgba(45,212,191,.12);color:#9af0e5;font-size:12px;letter-spacing:.08em;text-transform:uppercase;font-weight:700}
-    h1{margin:16px 0 8px;font-size:clamp(34px,5vw,56px);line-height:1.02} .hero p{margin:0;color:var(--muted);font-size:16px;line-height:1.7;max-width:800px}
+    h1{margin:16px 0 8px;font-size:clamp(34px,5vw,54px);line-height:1.02}.hero p{margin:0;color:var(--muted);font-size:16px;line-height:1.7;max-width:800px}
     .search-wrap{margin-top:22px;position:relative;max-width:760px}
     .search-row{display:grid;grid-template-columns:1fr auto;gap:12px}
     input,select{width:100%;padding:14px 16px;border-radius:12px;border:1px solid rgba(255,255,255,.12);background:#0f2a36;color:var(--text);font-size:15px;outline:none}
-    .btn{border:0;border-radius:12px;padding:13px 18px;background:linear-gradient(135deg,#2dd4bf,#14b8a6);color:#04231f;font-weight:800;font-size:15px;cursor:pointer}.btn.secondary{background:linear-gradient(135deg,#fb7185,#f43f5e);color:#fff}.btn.small{padding:10px 12px;font-size:13px}
+    .btn{border:0;border-radius:12px;padding:13px 18px;background:linear-gradient(135deg,#2dd4bf,#14b8a6);color:#04231f;font-weight:800;font-size:15px;cursor:pointer}.btn.secondary{background:linear-gradient(135deg,#fb7185,#f43f5e);color:#fff}.btn.small{padding:10px 12px;font-size:13px}.btn.ghost{background:rgba(255,255,255,.06);color:#fff;border:1px solid var(--line)}
     .suggestions{position:absolute;top:100%;left:0;right:170px;background:#102c3a;border:1px solid var(--line);border-radius:14px;margin-top:8px;box-shadow:var(--shadow);z-index:20;max-height:320px;overflow:auto;display:none}
     .suggestion{padding:12px 14px;cursor:pointer;border-bottom:1px solid rgba(255,255,255,.05)} .suggestion:hover{background:rgba(45,212,191,.08)} .suggestion small{color:var(--muted)}
     .section-title{margin:28px 4px 14px}.section-title h2{margin:0;font-size:28px}.section-title p{margin:6px 0 0;color:var(--muted)}
     .panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:22px;box-shadow:var(--shadow);margin-top:18px}
-    .panel-header{display:flex;align-items:center;gap:12px;margin-bottom:16px}.icon{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:rgba(45,212,191,.12);color:var(--accent);font-weight:800}
-    .sub{margin:4px 0 0;color:var(--muted);font-size:14px;line-height:1.6}
     .selected{display:grid;grid-template-columns:180px 1fr;gap:18px;align-items:start}
     .poster-wrap{aspect-ratio:2/3;background:#203946;overflow:hidden;border-radius:14px}.poster{width:100%;height:100%;object-fit:cover;display:block}
     .chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.chip{padding:7px 10px;border-radius:999px;background:rgba(255,255,255,.06);border:1px solid var(--line);color:#d7eaef;font-size:12px}
@@ -32,69 +36,132 @@
     .movie-genres{color:var(--muted);font-size:13px}.movie-meta{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px;flex-wrap:wrap}
     .score{display:inline-flex;padding:7px 10px;border-radius:999px;background:rgba(45,212,191,.12);color:#9af0e5;font-weight:700;font-size:12px}.reason{color:#b9d7dd;font-size:12px}
     .blend-grid{display:grid;grid-template-columns:1fr 1fr auto;gap:12px;align-items:end}
-    .hscroll{display:grid;grid-auto-flow:column;grid-auto-columns:180px;gap:14px;overflow-x:auto;padding-bottom:8px}
+    .hscroll{display:grid;grid-auto-flow:column;grid-auto-columns:170px;gap:14px;overflow-x:auto;padding-bottom:8px}
     .mini{background:rgba(17,49,64,.98);border:1px solid var(--line);border-radius:14px;overflow:hidden;cursor:pointer}
     .mini .poster-wrap{aspect-ratio:2/3;border-radius:0}.mini .mini-body{padding:10px}.mini h4{margin:0 0 4px;font-size:14px;line-height:1.25}.mini p{margin:0;color:var(--muted);font-size:11px}
-    .muted{color:var(--muted)} .footer{margin-top:24px;padding:18px 20px;border-radius:16px;background:rgba(10,35,48,.7);border:1px solid var(--line);color:var(--muted)}
-    @media (max-width:1100px){.cards{grid-template-columns:repeat(3,minmax(0,1fr))}} @media (max-width:800px){.selected,.blend-grid,.search-row{grid-template-columns:1fr}.suggestions{right:0}.cards{grid-template-columns:repeat(2,minmax(0,1fr))}} @media (max-width:560px){.cards{grid-template-columns:1fr}}
+    .wl-item{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid rgba(255,255,255,.05);cursor:pointer}.wl-item:last-child{border-bottom:0}
+    .wl-item img{width:38px;height:56px;object-fit:cover;border-radius:8px;background:#203946}.wl-item span{font-size:13px;line-height:1.3}
+    .footer{margin-top:24px;padding:18px 20px;border-radius:16px;background:rgba(10,35,48,.7);border:1px solid var(--line);color:var(--muted)}
+    /* modal */
+    .modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:1000;padding:20px;align-items:center;justify-content:center}
+    .modal-card{max-width:520px;width:100%;background:#122f3d;border:1px solid rgba(255,255,255,.1);border-radius:20px;padding:24px;box-shadow:0 20px 50px rgba(0,0,0,.4)}
+    @media (max-width:1100px){.cards{grid-template-columns:repeat(3,minmax(0,1fr))}} 
+    @media (max-width:900px){.app{grid-template-columns:1fr}.sidebar{position:relative;height:auto;border-right:0;border-bottom:1px solid var(--line)}} 
+    @media (max-width:700px){.selected,.blend-grid,.search-row{grid-template-columns:1fr}.suggestions{right:0}.cards{grid-template-columns:repeat(2,minmax(0,1fr))}} 
+    @media (max-width:520px){.cards{grid-template-columns:1fr}}
   </style>
 </head>
 <body>
-<div class="page">
-  <section class="hero">
-    <span class="eyebrow">Movie recommendation app</span>
-    <h1>MovieMind</h1>
-    <p>Type a movie you like, get similar recommendations, and fine-tune the results by vibe, plot, or creators. You can also blend two movies to discover something unexpected.</p>
-    <div class="search-wrap">
-      <label for="movieSearch" class="muted" style="display:block;margin-bottom:8px;font-size:13px">Search for a movie</label>
-      <div class="search-row">
-        <input id="movieSearch" placeholder="Start typing a movie title..." autocomplete="off" />
-        <button class="btn" id="searchBtn">Find similar</button>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="logo">M</div>
+      <div><h2>MovieMind</h2><p>Find your next movie</p></div>
+    </div>
+
+    <div class="side-card" id="accountLoggedOut">
+      <h3 class="side-title">Account</h3>
+      <p class="muted" style="margin-top:0">Log in to save movies to your watchlist.</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn small" id="openLoginBtn">Log in</button>
+        <button class="btn small ghost" id="openRegisterBtn">Sign up</button>
       </div>
-      <div id="suggestions" class="suggestions"></div>
     </div>
-  </section>
 
-  <div class="section-title">
-    <h2>Selected movie & recommendations</h2>
-    <p>Pick a movie from search, then adjust what matters most.</p>
-  </div>
-  <section class="panel">
-    <div id="selectedMovie" class="muted">Search and select a movie to see recommendations.</div>
-    <div class="questions" id="followupQuestions" style="display:none">
-      <span class="reason" style="align-self:center">Fine-tune:</span>
-      <button class="watch-btn active" data-preset="balanced">Balanced</button>
-      <button class="watch-btn" data-preset="vibe">Same vibe/visuals</button>
-      <button class="watch-btn" data-preset="plot">Similar plot/themes</button>
-      <button class="watch-btn" data-preset="creator">Same creator/style</button>
-      <button class="watch-btn" data-preset="unusual">More unusual picks</button>
+    <div class="side-card" id="accountLoggedIn" style="display:none">
+      <h3 class="side-title">Your account</h3>
+      <div style="font-weight:700;margin-bottom:4px" id="accountName">-</div>
+      <div class="muted" id="accountEmail" style="margin-bottom:12px"></div>
+      <button class="btn small ghost" id="logoutBtn">Log out</button>
     </div>
-    <div id="recommendations" class="cards"></div>
-  </section>
 
-  <div class="section-title">
-    <h2>Blend two movies</h2>
-    <p>Mix two titles to find something in between.</p>
-  </div>
-  <section class="panel">
-    <div class="blend-grid">
-      <div class="control"><label for="blendA" class="muted" style="display:block;margin-bottom:8px;font-size:13px">Movie A</label><select id="blendA"></select></div>
-      <div class="control"><label for="blendB" class="muted" style="display:block;margin-bottom:8px;font-size:13px">Movie B</label><select id="blendB"></select></div>
-      <div><button class="btn secondary" id="blendBtn">Blend</button></div>
+    <div class="side-card">
+      <h3 class="side-title">My watchlist</h3>
+      <div id="watchlistList" class="muted">Log in to see your watchlist.</div>
     </div>
-    <div id="blendResults" class="cards" style="margin-top:16px"></div>
-  </section>
 
-  <div class="section-title">
-    <h2>Browse the catalog</h2>
-    <p>Scroll through movies in the database.</p>
-  </div>
-  <section class="panel">
-    <div id="catalogScroll" class="hscroll"></div>
-  </section>
+    <div class="side-card">
+      <h3 class="side-title">Tip</h3>
+      <p class="muted" style="margin:0">Use “Blend two movies” to discover something unexpected.</p>
+    </div>
+  </aside>
 
-  <div class="footer">MovieMind — student project. Recommendations use movie metadata (genres, description, mood/themes/creator profiles) with adjustable matching presets.</div>
+  <main class="main">
+    <section class="hero">
+      <span class="eyebrow">Movie recommendation app</span>
+      <h1>Find a movie you’ll like</h1>
+      <p>Search for a movie, get similar recommendations, and fine-tune the results by vibe, plot, or creators.</p>
+      <div class="search-wrap">
+        <label for="movieSearch" class="muted" style="display:block;margin-bottom:8px;font-size:13px">Search for a movie</label>
+        <div class="search-row">
+          <input id="movieSearch" placeholder="Start typing a movie title..." autocomplete="off" />
+          <button class="btn" id="searchBtn">Find similar</button>
+        </div>
+        <div id="suggestions" class="suggestions"></div>
+      </div>
+    </section>
+
+    <div class="section-title">
+      <h2>Selected movie & recommendations</h2>
+      <p>Pick a movie from search, then adjust what matters most.</p>
+    </div>
+    <section class="panel">
+      <div id="selectedMovie" class="muted">Search and select a movie to see recommendations.</div>
+      <div class="questions" id="followupQuestions" style="display:none">
+        <span class="muted" style="align-self:center">Fine-tune:</span>
+        <button class="watch-btn active" data-preset="balanced">Balanced</button>
+        <button class="watch-btn" data-preset="vibe">Same vibe/visuals</button>
+        <button class="watch-btn" data-preset="plot">Similar plot/themes</button>
+        <button class="watch-btn" data-preset="creator">Same creator/style</button>
+        <button class="watch-btn" data-preset="unusual">More unusual picks</button>
+      </div>
+      <div id="recommendations" class="cards"></div>
+    </section>
+
+    <div class="section-title">
+      <h2>Blend two movies</h2>
+      <p>Mix two titles to find something in between.</p>
+    </div>
+    <section class="panel">
+      <div class="blend-grid">
+        <div><label for="blendA" class="muted" style="display:block;margin-bottom:8px;font-size:13px">Movie A</label><select id="blendA"></select></div>
+        <div><label for="blendB" class="muted" style="display:block;margin-bottom:8px;font-size:13px">Movie B</label><select id="blendB"></select></div>
+        <div><button class="btn secondary" id="blendBtn">Blend</button></div>
+      </div>
+      <div id="blendResults" class="cards" style="margin-top:16px"></div>
+    </section>
+
+    <div class="section-title">
+      <h2>Browse the catalog</h2>
+      <p>Scroll through movies in the database.</p>
+    </div>
+    <section class="panel">
+      <div id="catalogScroll" class="hscroll"></div>
+    </section>
+
+    <div class="footer">MovieMind — student project. Recommendations use enriched movie profiles and adjustable matching presets.</div>
+  </main>
 </div>
+
+<!-- Auth modal -->
+<div id="authModal" class="modal">
+  <div class="modal-card">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px">
+      <h3 id="authModalTitle" style="margin:0;font-size:24px">Log in</h3>
+      <button id="closeAuthModal" class="watch-btn" style="font-size:14px">Close</button>
+    </div>
+    <p class="muted" id="authModalSub" style="margin-top:0">Log in to save movies to your watchlist.</p>
+    <div id="authNameWrap" style="margin-bottom:12px;display:none"><label for="authName" class="muted" style="display:block;margin-bottom:8px;font-size:13px">Name</label><input id="authName" placeholder="Your name" /></div>
+    <div style="margin-bottom:12px"><label for="authEmail" class="muted" style="display:block;margin-bottom:8px;font-size:13px">Email</label><input id="authEmail" type="email" placeholder="you@example.com" /></div>
+    <div style="margin-bottom:14px"><label for="authPassword" class="muted" style="display:block;margin-bottom:8px;font-size:13px">Password</label><input id="authPassword" type="password" placeholder="min 6 chars" /></div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap">
+      <button class="btn small" id="loginBtn">Log in</button>
+      <button class="btn secondary small" id="registerBtn" style="display:none">Create account</button>
+    </div>
+    <div id="authModalStatus" class="muted" style="margin-top:12px"></div>
+  </div>
+</div>
+
 <script src="app.js"></script>
 </body>
 </html>
