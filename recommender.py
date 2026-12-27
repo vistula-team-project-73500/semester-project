@@ -631,6 +631,20 @@ class RecommendationEngine:
 
             # Combined: 55% genre, 20% title, 20% description, 5% popularity
             combined = 0.55 * genre_sim + 0.20 * title_sim + 0.20 * desc_sim + 0.05 * pop.get(other_id, 0)
+
+            # Penalty for weak single-genre overlap (e.g. kids movie vs adult comedy)
+            seed_genres = set(target.get("genres", []))
+            other_genres = set(other.get("genres", []))
+            shared = seed_genres.intersection(other_genres)
+            if len(shared) == 1 and len(seed_genres) >= 2:
+                combined *= 0.75
+            # Family/animation guardrail
+            familyish = {"Animation", "Family"}
+            if seed_genres.intersection(familyish) and not other_genres.intersection(familyish | {"Adventure", "Comedy", "Fantasy"}):
+                combined *= 0.45
+            if seed_genres.intersection(familyish) and other_genres.intersection({"Horror", "Crime", "Thriller"}) and not other_genres.intersection(familyish):
+                combined *= 0.2
+
             score = round(max(1.0, min(10.0, combined * 10)), 1)
 
             if score >= min_score:
@@ -843,6 +857,10 @@ class RecommendationEngine:
 
         for item in ranked:
             item.pop("_genres", None)
+        # filter out very weak matches when we have enough
+        strong = [r for r in ranked if r.get("score", 0) >= 3.0]
+        if len(strong) >= min(top_n, 5):
+            return strong[:top_n]
         return ranked[:top_n]
 
     def search_movies(self, query):
