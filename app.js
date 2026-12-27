@@ -364,7 +364,7 @@ async function askAssistant() {
   if (!message) { if (replyEl) replyEl.textContent = 'Type what you feel like watching first.'; return; }
   if (replyEl) replyEl.textContent = 'Thinking...';
   try {
-    const data = await fetchJson('/api/assistant', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({message}) });
+    const data = await fetchJson('/api/assistant', { method:'POST', headers: authHeaders(), body: JSON.stringify({message}) });
     if (replyEl) replyEl.textContent = data.reply || 'Here are some picks:';
     renderMovies(target, data.recommendations || [], 'AI assistant');
   } catch (e) {

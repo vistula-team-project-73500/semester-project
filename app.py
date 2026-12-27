@@ -301,58 +301,140 @@ def api_search():
 
 
 
-def _assistant_recommend(message, movies, limit=5):
-    msg = (message or "").lower()
+def _assistant_recommend(message, movies, limit=6, user_watchlist_ids=None):
+    msg = (message or "").lower().strip()
+    user_watchlist_ids = set(int(x) for x in (user_watchlist_ids or []))
+
+    # Intent / mood rules (simple NLP-ish keyword mapping)
     rules = [
-        (["laugh", "funny", "comedy", "joke", "hilarious", "fun"], ["Comedy"]),
-        (["scary", "horror", "fear", "creepy"], ["Thriller", "Crime"]),
-        (["sad", "cry", "emotional", "drama"], ["Drama", "Romance"]),
-        (["romantic", "love", "date"], ["Romance", "Drama"]),
-        (["action", "fight", "exciting", "adrenaline"], ["Action", "Thriller"]),
-        (["family", "kids", "children", "cartoon", "animated", "animation"], ["Animation", "Family", "Adventure"]),
-        (["mind", "smart", "twist", "psychological", "mystery"], ["Thriller", "Sci-Fi", "Mystery", "Drama"]),
-        (["space", "sci-fi", "science fiction", "future"], ["Sci-Fi", "Adventure"]),
-        (["adventure", "journey"], ["Adventure", "Action"]),
-        (["classic", "crime", "mafia"], ["Crime", "Drama"]),
-        (["inspiring", "motivation", "feel good"], ["Drama", "Comedy", "Family"]),
+        (["laugh", "funny", "comedy", "joke", "hilarious", "fun", "silly"], ["Comedy"]),
+        (["scary", "horror", "fear", "creepy", "tense"], ["Thriller", "Crime", "Mystery"]),
+        (["sad", "cry", "emotional", "drama", "touching", "heartbreaking"], ["Drama", "Romance"]),
+        (["romantic", "love", "date", "romance"], ["Romance", "Drama"]),
+        (["action", "fight", "exciting", "adrenaline", "epic"], ["Action", "Thriller", "Adventure"]),
+        (["family", "kids", "children", "cartoon", "animated", "animation", "kid"], ["Animation", "Family", "Adventure", "Comedy"]),
+        (["mind", "smart", "twist", "psychological", "mystery", "mind-bending", "mindbending"], ["Thriller", "Sci-Fi", "Mystery", "Drama"]),
+        (["space", "sci-fi", "science fiction", "future", "alien", "planet"], ["Sci-Fi", "Adventure"]),
+        (["adventure", "journey", "quest"], ["Adventure", "Action", "Family"]),
+        (["classic", "crime", "mafia", "gangster"], ["Crime", "Drama"]),
+        (["inspiring", "motivation", "feel good", "feel-good", "uplifting"], ["Drama", "Comedy", "Family"]),
+        (["superhero", "marvel", "heroes"], ["Action", "Sci-Fi", "Adventure"]),
+        (["music", "musical", "song"], ["Drama", "Romance", "Comedy"]),
     ]
+
     wanted = []
     for keywords, genres in rules:
         if any(k in msg for k in keywords):
             for g in genres:
                 if g not in wanted:
                     wanted.append(g)
-    stop = {"i","want","something","to","with","me","a","the","and","or","for","movie","film","watch","about","that","is","it","of","some","please","recommend"}
+
+    # Detect "like <movie title>" intent
+    liked_seed = None
+    for m in movies:
+        title = (m.get('title') or '').lower()
+        if title and (f"like {title}" in msg or f"similar to {title}" in msg):
+            liked_seed = m
+            break
+
+    stop = {"i","want","something","to","with","me","a","the","and","or","for","movie","film","watch","about","that","is","it","of","some","please","recommend","recommendation","good","nice","show"}
     words = [w for w in ''.join(ch if ch.isalnum() or ch.isspace() else ' ' for ch in msg).split() if len(w) > 2 and w not in stop]
+
+    # Build a small user taste profile from watchlist (implicit positive signal)
+    watchlist_movies = [m for m in movies if int(m.get('movie_id', -1)) in user_watchlist_ids]
+    wl_genres = {}
+    for m in watchlist_movies:
+        for g in m.get('genres', []):
+            wl_genres[g] = wl_genres.get(g, 0) + 1
+
     scored = []
     for m in movies:
-        hay = f"{m.get('title','')} {' '.join(m.get('genres',[]))} {m.get('description','')}".lower()
-        score = 0
+        mid = int(m.get('movie_id', -1))
+        if mid in user_watchlist_ids:
+            continue
+        title = (m.get('title') or '')
+        genres = m.get('genres', []) or []
+        desc = (m.get('description') or '')
+        hay = f"{title} {' '.join(genres)} {desc}".lower()
+
+        score = 0.0
         matched = []
+        # mood/genre intent
         for g in wanted:
-            if g.lower() in [x.lower() for x in m.get('genres',[])]:
-                score += 3
+            if g.lower() in [x.lower() for x in genres]:
+                score += 3.0
                 matched.append(g)
+        # keyword overlap (title/description)
         for w in words:
             if w in hay:
-                score += 1
-        if score > 0:
-            scored.append((score, m, matched))
+                score += 1.2
+        # seed-movie similarity ("like X")
+        if liked_seed and liked_seed.get('movie_id') != mid:
+            seed_genres = set(liked_seed.get('genres', []))
+            overlap = len(seed_genres.intersection(set(genres)))
+            union = len(seed_genres.union(set(genres))) or 1
+            score += (overlap / union) * 4.0
+            if overlap:
+                matched.extend(list(seed_genres.intersection(set(genres)))[:2])
+        # watchlist/profile affinity (implicit feedback)
+        for g in genres:
+            if g in wl_genres:
+                score += min(1.5, 0.4 * wl_genres[g])
+
+        # light popularity/quality prior (keeps results sensible)
+        prior = 0.2
+        if genres:
+            prior += 0.1
+        score += prior
+
+        # penalize obvious mismatch for strong kid/family intent
+        if wanted and any(g in wanted for g in ["Animation", "Family"]) and not any(g in genres for g in ["Animation", "Family", "Comedy", "Adventure"]):
+            score -= 2.0
+
+        if score > 0.5:
+            # de-dup matched labels
+            uniq = []
+            for x in matched:
+                if x not in uniq:
+                    uniq.append(x)
+            scored.append((score, m, uniq))
+
     scored.sort(key=lambda x: (-x[0], x[1].get('title','').lower()))
+
+    # diversity: avoid too many same-first-genre in a row
     picks = []
-    for score, m, matched in scored[:limit]:
+    genre_counts = {}
+    deferred = []
+    for score, m, matched in scored:
+        g0 = (m.get('genres') or [''])[0]
+        if genre_counts.get(g0, 0) >= 2 and len(picks) < limit:
+            deferred.append((score, m, matched))
+            continue
+        genre_counts[g0] = genre_counts.get(g0, 0) + 1
         reason = "Matches your mood: " + ", ".join(matched[:3]) if matched else "Matches what you described"
-        picks.append({**m, "score": min(10, 6 + score), "reason": reason})
+        picks.append({**m, "score": round(min(10.0, 5.5 + score), 1), "reason": reason})
+        if len(picks) >= limit:
+            break
+    if len(picks) < limit:
+        for score, m, matched in deferred:
+            reason = "Matches your mood: " + ", ".join(matched[:3]) if matched else "Matches what you described"
+            picks.append({**m, "score": round(min(10.0, 5.5 + score), 1), "reason": reason})
+            if len(picks) >= limit:
+                break
+
     if not picks:
         picks = [{**m, "score": 7.0, "reason": "Popular pick you might enjoy"} for m in list(movies)[:limit]]
-    if wanted:
+
+    if liked_seed:
+        reply = f"Since you liked {liked_seed.get('title')}, here are some similar picks:"
+    elif wanted:
         reply = f"Here’s what can suit you (based on: {', '.join(wanted[:3])}):"
     elif words:
         reply = "Here’s what can suit what you described:"
     else:
-        reply = "Tell me what mood you’re in (funny, romantic, action, family, etc.) and I’ll suggest something. Here are a few picks:"
-    return reply, picks
+        reply = "Tell me what mood you’re in (funny, romantic, action, family, sci-fi, etc.) and I’ll suggest something."
 
+    return reply, picks
 
 @app.post("/api/assistant")
 def api_assistant():
@@ -361,8 +443,10 @@ def api_assistant():
     if not message:
         return jsonify({"error": "message is required"}), 400
     movies = list(_get_movies().values())
-    reply, picks = _assistant_recommend(message, movies, limit=6)
-    return jsonify({"reply": reply, "recommendations": picks, "message": message})
+    user = _user_from_request()
+    watchlist_ids = _get_watchlist_ids(user["id"]) if user else []
+    reply, picks = _assistant_recommend(message, movies, limit=6, user_watchlist_ids=watchlist_ids)
+    return jsonify({"reply": reply, "recommendations": picks, "message": message, "personalized": bool(user and watchlist_ids)})
 
 # --- Auth (accounts) ---
 @app.post("/api/auth/register")
