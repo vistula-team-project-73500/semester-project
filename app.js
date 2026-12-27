@@ -1,343 +1,356 @@
-const FALLBACK_MOVIES = [
-  { id: 1, title: 'The Matrix', genres: 'Action|Sci-Fi', poster_url: 'https://vistula-team-project-73500.github.io/ml-recommendation-presentation/images/the-matrix.jpg' },
-  { id: 2, title: 'John Wick', genres: 'Action|Thriller', poster_url: 'https://vistula-team-project-73500.github.io/ml-recommendation-presentation/images/john-wick.jpg' },
-  { id: 3, title: 'Inception', genres: 'Action|Sci-Fi|Thriller', poster_url: 'https://vistula-team-project-73500.github.io/ml-recommendation-presentation/images/inception.jpg' },
-  { id: 4, title: 'The Notebook', genres: 'Romance|Drama', poster_url: 'https://vistula-team-project-73500.github.io/ml-recommendation-presentation/images/the-notebook.jpg' },
-  { id: 5, title: 'Pride and Prejudice', genres: 'Romance|Drama', poster_url: 'https://vistula-team-project-73500.github.io/ml-recommendation-presentation/images/pride-and-prejudice.jpg' },
-  { id: 6, title: 'Interstellar', genres: 'Sci-Fi|Drama', poster_url: 'https://vistula-team-project-73500.github.io/ml-recommendation-presentation/images/interstellar.jpg' },
-  { id: 7, title: 'The Dark Knight', genres: 'Action|Crime|Drama', poster_url: 'https://vistula-team-project-73500.github.io/ml-recommendation-presentation/images/the-dark-knight.jpg' },
-  { id: 8, title: 'Toy Story', genres: 'Animation|Family|Comedy', poster_url: 'https://vistula-team-project-73500.github.io/ml-recommendation-presentation/images/toy-story.jpg' },
-  { id: 9, title: 'Finding Nemo', genres: 'Animation|Family|Adventure', poster_url: 'https://vistula-team-project-73500.github.io/ml-recommendation-presentation/images/finding-nemo.jpg' },
-  { id: 10, title: 'The Hangover', genres: 'Comedy', poster_url: 'https://vistula-team-project-73500.github.io/ml-recommendation-presentation/images/the-hangover.jpg' },
-  { id: 11, title: 'Avengers', genres: 'Action|Sci-Fi|Adventure', poster_url: 'https://vistula-team-project-73500.github.io/ml-recommendation-presentation/images/avengers.jpg' },
-  { id: 12, title: 'Titanic', genres: 'Romance|Drama', poster_url: 'https://vistula-team-project-73500.github.io/ml-recommendation-presentation/images/titanic.jpg' },
-  { id: 13, title: 'Shutter Island', genres: 'Thriller|Drama|Mystery', poster_url: 'https://vistula-team-project-73500.github.io/ml-recommendation-presentation/images/shutter-island.jpg' },
-  { id: 14, title: 'The Godfather', genres: 'Crime|Drama', poster_url: 'https://vistula-team-project-73500.github.io/ml-recommendation-presentation/images/the-godfather.jpg' },
-  { id: 15, title: 'Inside Out', genres: 'Animation|Family|Comedy', poster_url: 'https://vistula-team-project-73500.github.io/ml-recommendation-presentation/images/inside-out.jpg' }
+const localMovies = {
+  1:{movie_id:1,title:"The Matrix",genres:["Action","Sci-Fi"],poster_url:"images/the-matrix.jpg",description:"A hacker discovers reality is a simulation and joins a rebellion against its machine overlords."},
+  2:{movie_id:2,title:"John Wick",genres:["Action","Thriller"],poster_url:"images/john-wick.jpg",description:"A retired hitman returns to the underworld to avenge the killing of his dog, a final gift from his wife."},
+  3:{movie_id:3,title:"Inception",genres:["Action","Sci-Fi","Thriller"],poster_url:"images/inception.jpg",description:"A skilled thief enters people's dreams to plant an idea, risking everything in layered subconscious heists."},
+  4:{movie_id:4,title:"The Notebook",genres:["Romance","Drama"],poster_url:"images/the-notebook.jpg",description:"A young couple from different backgrounds fall deeply in love, but war and class divide them."},
+  5:{movie_id:5,title:"Pride and Prejudice",genres:["Romance","Drama"],poster_url:"images/pride-and-prejudice.jpg",description:"A witty romance shaped by class, pride, and first impressions."},
+  6:{movie_id:6,title:"Ratatouille",genres:["Animation","Comedy","Family"],poster_url:"images/ratatouille.jpg",description:"A rat with a passion for cooking secretly helps a young kitchen worker become a top Paris chef."},
+  7:{movie_id:7,title:"Finding Nemo",genres:["Animation","Adventure","Family"],poster_url:"images/finding-nemo.jpg",description:"A timid clownfish crosses the ocean with a forgetful friend to bring his son home."},
+  8:{movie_id:8,title:"Toy Story",genres:["Animation","Adventure","Family"],poster_url:"images/toy-story.jpg",description:"A cowboy toy and a space ranger must work together to get back home."},
+  9:{movie_id:9,title:"The Avengers",genres:["Action","Sci-Fi"],poster_url:"images/avengers.jpg",description:"A team of superheroes reunites to stop a powerful villain threatening humanity."},
+  10:{movie_id:10,title:"The Dark Knight",genres:["Action","Crime","Drama"],poster_url:"images/the-dark-knight.jpg",description:"Batman faces the Joker as Gotham is pushed into chaos."},
+  11:{movie_id:11,title:"Avengers: Endgame",genres:["Action","Sci-Fi","Adventure"],poster_url:"images/avengers-endgame.jpg",description:"The surviving Avengers reunite for one final mission to reverse Thanos' snap and restore the universe."},
+  12:{movie_id:12,title:"The Lion King",genres:["Animation","Drama","Family"],poster_url:"images/lion-king.jpg",description:"A lion cub prince returns as an adult to reclaim his place."},
+  13:{movie_id:13,title:"Inside Out",genres:["Animation","Comedy","Family"],poster_url:"images/inside-out.jpg",description:"A girl’s emotions come to life as she navigates a difficult move."},
+  14:{movie_id:14,title:"The Hangover",genres:["Comedy"],poster_url:"images/the-hangover.jpg",description:"Three friends retrace a wild bachelor party to find the missing groom."},
+  15:{movie_id:15,title:"Superbad",genres:["Comedy"],poster_url:"images/superbad.jpg",description:"Two awkward high school friends try to make the most of a wild night before graduation."},
+  16:{movie_id:16,title:"Interstellar",genres:["Sci-Fi","Drama","Adventure"],poster_url:"images/interstellar.jpg",description:"A former pilot leads a mission through a wormhole to find a new home for humanity."},
+  17:{movie_id:17,title:"The Godfather",genres:["Crime","Drama"],poster_url:"images/the-godfather.jpg",description:"The aging patriarch of a crime dynasty transfers control to his reluctant son."},
+  18:{movie_id:18,title:"Pulp Fiction",genres:["Crime","Drama","Thriller"],poster_url:"https://images.unsplash.com/photo-1594909122845-11baa439b7bf?w=500&auto=format&fit=crop",description:"Interwoven crime stories unfold with dark humor and unforgettable dialogue."},
+  19:{movie_id:19,title:"Forrest Gump",genres:["Drama","Romance"],poster_url:"https://images.unsplash.com/photo-1524985069026-dd778a71c7b4?w=500&auto=format&fit=crop",description:"A kind-hearted man witnesses historic moments while pursuing his lifelong love."},
+  20:{movie_id:20,title:"The Shawshank Redemption",genres:["Drama"],poster_url:"https://images.unsplash.com/photo-1478720568477-152d9b164e26?w=500&auto=format&fit=crop",description:"A banker sentenced for a crime he didn't commit forms a deep friendship and plans hope."},
+  21:{movie_id:21,title:"Gladiator",genres:["Action","Drama","Adventure"],poster_url:"https://images.unsplash.com/photo-1534447677768-be436bb09401?w=500&auto=format&fit=crop",description:"A betrayed Roman general becomes a gladiator and fights his way toward justice."},
+  22:{movie_id:22,title:"Parasite",genres:["Drama","Thriller"],poster_url:"https://images.unsplash.com/photo-1517604931442-7e0c8ed2963c?w=500&auto=format&fit=crop",description:"A poor family schemes to infiltrate a wealthy household with shocking turns."},
+  23:{movie_id:23,title:"Spider-Man: Into the Spider-Verse",genres:["Animation","Action","Adventure"],poster_url:"https://images.unsplash.com/photo-1531259683007-016a7b628fc3?w=500&auto=format&fit=crop",description:"Miles Morales teams up with Spider-heroes from other dimensions."},
+  24:{movie_id:24,title:"Coco",genres:["Animation","Family","Adventure"],poster_url:"https://images.unsplash.com/photo-1512149177596-f817c7ef5d4c?w=500&auto=format&fit=crop",description:"A young musician journeys to the Land of the Dead to uncover family history."},
+  25:{movie_id:25,title:"Mad Max: Fury Road",genres:["Action","Sci-Fi","Thriller"],poster_url:"https://images.unsplash.com/photo-1485846234645-a62644f84728?w=500&auto=format&fit=crop",description:"Rebels flee a tyrant in a high-octane chase across a desert wasteland."},
+  26:{movie_id:26,title:"La La Land",genres:["Romance","Drama","Comedy"],poster_url:"https://images.unsplash.com/photo-1514525253161-7a46d19cd819?w=500&auto=format&fit=crop",description:"An aspiring actress and jazz musician fall in love while chasing dreams in LA."},
+  27:{movie_id:27,title:"The Grand Budapest Hotel",genres:["Comedy","Drama"],poster_url:"https://images.unsplash.com/photo-1460881680858-30d872d5b530?w=500&auto=format&fit=crop",description:"A concierge and his protege get caught up in a murder mystery."},
+  28:{movie_id:28,title:"Se7en",genres:["Crime","Thriller","Drama"],poster_url:"https://images.unsplash.com/photo-1509347528160-9a9e33742cdb?w=500&auto=format&fit=crop",description:"Two detectives hunt a serial killer using the seven deadly sins as motive."},
+  29:{movie_id:29,title:"The Social Network",genres:["Drama"],poster_url:"https://images.unsplash.com/photo-1522202176988-66273c2fd55f?w=500&auto=format&fit=crop",description:"The turbulent founding of Facebook sparks ambition, betrayal, and legal battles."},
+  30:{movie_id:30,title:"Dune",genres:["Sci-Fi","Adventure","Drama"],poster_url:"https://images.unsplash.com/photo-1446776811953-b23d57bd21aa?w=500&auto=format&fit=crop",description:"A gifted young noble travels to a dangerous desert planet where destiny collides with power."}
+};
+const localRatings = [
+  {user_id:1,movie_id:1,rating:5},{user_id:1,movie_id:2,rating:4},{user_id:1,movie_id:3,rating:5},{user_id:1,movie_id:7,rating:4},{user_id:1,movie_id:11,rating:5},
+  {user_id:2,movie_id:4,rating:5},{user_id:2,movie_id:5,rating:4},{user_id:2,movie_id:12,rating:5},{user_id:2,movie_id:6,rating:3},
+  {user_id:3,movie_id:8,rating:5},{user_id:3,movie_id:9,rating:4},{user_id:3,movie_id:15,rating:5},{user_id:3,movie_id:10,rating:4},
+  {user_id:4,movie_id:1,rating:4},{user_id:4,movie_id:3,rating:5},{user_id:4,movie_id:6,rating:5},{user_id:4,movie_id:13,rating:4},
+  {user_id:5,movie_id:2,rating:5},{user_id:5,movie_id:7,rating:5},{user_id:5,movie_id:14,rating:5},{user_id:5,movie_id:3,rating:4},
+  {user_id:6,movie_id:4,rating:4},{user_id:6,movie_id:5,rating:5},{user_id:6,movie_id:12,rating:4},{user_id:6,movie_id:13,rating:3},
+  {user_id:7,movie_id:8,rating:4},{user_id:7,movie_id:9,rating:5},{user_id:7,movie_id:10,rating:3},{user_id:7,movie_id:15,rating:4},
+  {user_id:8,movie_id:1,rating:5},{user_id:8,movie_id:11,rating:4},{user_id:8,movie_id:2,rating:4},{user_id:8,movie_id:6,rating:5}
 ];
 
-const FALLBACK_RATINGS = [
-  [1,1,5],[1,2,4],[1,3,5],[1,7,4],[1,11,5],
-  [2,4,5],[2,5,4],[2,12,5],[2,6,3],
-  [3,8,5],[3,9,4],[3,15,5],[3,10,4],
-  [4,1,4],[4,3,5],[4,6,5],[4,13,4],
-  [5,2,5],[5,7,5],[5,14,5],[5,3,4],
-  [6,4,4],[6,5,5],[6,12,4],[6,13,3],
-  [7,8,4],[7,9,5],[7,10,3],[7,15,4],
-  [8,1,5],[8,11,4],[8,2,4],[8,6,5]
-].map(([user_id, movie_id, rating]) => ({ user_id, movie_id, rating }));
+let moviesById = { ...localMovies };
+let ratings = [...localRatings];
+let watchlistIds = new Set(JSON.parse(localStorage.getItem('watchlist') || '[]'));
+let authToken = localStorage.getItem('authToken') || '';
+let currentUser = null;
 
-let MOVIES = [];
-let RATINGS = [];
+const movieSelect = document.getElementById('contentMovie');
+const userSelect = document.getElementById('userSelect');
+const contentResults = document.getElementById('contentResults');
+const collabResults = document.getElementById('collabResults');
+const featuredGrid = document.getElementById('featuredGrid');
+const statMovies = document.getElementById('statMovies');
+const statRatings = document.getElementById('statRatings');
+const statUsers = document.getElementById('statUsers');
 
-const POSTER_BY_TITLE = {
-  'The Matrix': 'images/the-matrix.jpg',
-  'John Wick': 'images/john-wick.jpg',
-  'Inception': 'images/inception.jpg',
-  'The Notebook': 'images/the-notebook.jpg',
-  'Pride and Prejudice': 'images/pride-and-prejudice.jpg',
-  'Interstellar': 'images/interstellar.jpg',
-  'The Dark Knight': 'images/the-dark-knight.jpg',
-  'Toy Story': 'images/toy-story.jpg',
-  'Finding Nemo': 'images/finding-nemo.jpg',
-  'The Hangover': 'images/the-hangover.jpg',
-  'Avengers': 'images/avengers.jpg',
-  'Titanic': 'images/titanic.jpg',
-  'Shutter Island': 'images/shutter-island.jpg',
-  'The Godfather': 'images/the-godfather.jpg',
-  'Inside Out': 'images/inside-out.jpg'
-};
-
-function resolvePoster(title, posterUrl) {
-  const local = POSTER_BY_TITLE[title];
-  if (local) return local;
-  // If it's a blocked TMDB URL and we don't have a local match, keep it but it may not load
-  return posterUrl || '';
+function authHeaders() {
+  return authToken ? { 'Authorization': `Bearer ${authToken}`, 'Content-Type': 'application/json' } : { 'Content-Type': 'application/json' };
+}
+function saveWatchlistLocal() { localStorage.setItem('watchlist', JSON.stringify([...watchlistIds])); }
+function setAuth(token, user) {
+  authToken = token || ''; currentUser = user || null;
+  if (authToken) localStorage.setItem('authToken', authToken); else localStorage.removeItem('authToken');
+  const s = document.getElementById('authStatus');
+  if (s) s.textContent = currentUser ? `Logged in as ${currentUser.name} (${currentUser.email})` : 'Not logged in.';
 }
 
-function normalizeMovie(m) {
-  return {
-    id: Number(m.id ?? m.movie_id),
-    title: m.title,
-    genres: typeof m.genres === 'string' ? m.genres.split('|').filter(Boolean) : (m.genres || []),
-    poster_url: resolvePoster(m.title, m.poster_url || '')
-  };
+function posterUrl(movie) { return movie.poster_url || movie.poster || ''; }
+function cardHtml(movie, reason, score) {
+  const genres = Array.isArray(movie.genres) ? movie.genres.join(', ') : (movie.genres || '');
+  const reasonText = reason || 'Recommended';
+  const scoreText = score ?? movie.score ?? '-';
+  const desc = movie.description || '';
+  const inW = watchlistIds.has(Number(movie.movie_id));
+  return `
+    <article class="movie-card">
+      <div class="poster-wrap"><img class="poster" src="${posterUrl(movie)}" alt="${movie.title} poster" loading="lazy"></div>
+      <div class="movie-body">
+        <h4 class="movie-title">${movie.title}</h4>
+        <p class="movie-desc">${desc}</p>
+        <div class="movie-genres">${genres}</div>
+        <div class="movie-meta">
+          <span class="score">Score ${scoreText}/10</span>
+          <button class="watch-btn ${inW ? 'active' : ''}" data-watch-id="${movie.movie_id}">${inW ? '♥ Saved' : '♡ Watchlist'}</button>
+        </div>
+        <div class="reason" style="margin-top:8px">${reasonText}</div>
+      </div>
+    </article>`;
+}
+function renderMovies(target, movies, reasonPrefix='Recommended') {
+  if (!target) return;
+  target.innerHTML = movies.map(m => cardHtml(m, m.reason || reasonPrefix, m.score)).join('') || '<div class="reason">No recommendations yet.</div>';
+  bindWatchButtons(target);
 }
 
-function cosine(a, b) {
-  const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
-  let dot = 0, na = 0, nb = 0;
-  for (const k of keys) {
-    const av = a[k] || 0;
-    const bv = b[k] || 0;
-    dot += av * bv;
-  }
-  for (const v of Object.values(a)) na += v * v;
-  for (const v of Object.values(b)) nb += v * v;
-  if (!na || !nb) return 0;
-  return dot / (Math.sqrt(na) * Math.sqrt(nb));
-}
-
-function scoreTenFromSimilarity(sim) { if (sim <= 0) return 0; return Math.round(Math.max(1, Math.min(10, sim * 10)) * 10) / 10; }
-function scoreTenFromRating(r) { return Math.round(Math.max(1, Math.min(10, (r / 5) * 10)) * 10) / 10; }
-
-function titleSimilarity(a, b) {
-  const wordsA = new Set(String(a || '').toLowerCase().split(/\s+/).filter(Boolean));
-  const wordsB = new Set(String(b || '').toLowerCase().split(/\s+/).filter(Boolean));
-  if (!wordsA.size || !wordsB.size) return 0;
-  let inter = 0;
-  for (const w of wordsA) if (wordsB.has(w)) inter++;
-  const union = new Set([...wordsA, ...wordsB]).size;
-  return union ? inter / union : 0;
-}
-
-function recommendContentBased(movieId, topN = 10, minScore = 3.0) {
-  const target = MOVIES.find(m => m.id === Number(movieId));
-  if (!target) return [];
-  const targetVec = Object.fromEntries(target.genres.map(g => [g, 1]));
-  const seen = new Set([target.title.toLowerCase().trim()]);
-  return MOVIES
-    .filter(m => m.id !== target.id)
-    .map(m => {
-      const vec = Object.fromEntries(m.genres.map(g => [g, 1]));
-      const genreSim = cosine(targetVec, vec);
-      const titleSim = titleSimilarity(target.title, m.title);
-      // Improved: combine genres (70%) + title keywords (30%) instead of genres only
-      const combined = 0.7 * genreSim + 0.3 * titleSim;
-      const score = scoreTenFromSimilarity(combined);
-      return { ...m, score, reason: 'Similar genres and title keywords' };
-    })
-    .filter(m => m.score >= minScore)
-    .filter(m => {
-      const key = m.title.toLowerCase().trim();
-      if (seen.has(key)) return false;
-      seen.add(key);
-      return true;
-    })
-    .sort((a, b) => b.score - a.score || a.title.localeCompare(b.title))
-    .slice(0, topN);
-}
-
-function buildUserRatings() {
-  const map = new Map();
-  for (const r of RATINGS) {
-    if (!map.has(r.user_id)) map.set(r.user_id, new Map());
-    map.get(r.user_id).set(r.movie_id, Number(r.rating));
-  }
-  return map;
-}
-
-function recommendCollaborative(userId, topN = 10) {
-  const userRatings = buildUserRatings();
-  const target = userRatings.get(Number(userId));
-  const moviesById = new Map(MOVIES.map(m => [m.id, m]));
-  const ratedTitles = new Set();
-  if (target) {
-    for (const [mid] of target.entries()) {
-      const mm = moviesById.get(mid);
-      if (mm) ratedTitles.add(mm.title.toLowerCase().trim());
-    }
-  }
-
-  if (!target) {
-    const avg = new Map();
-    for (const r of RATINGS) {
-      if (!avg.has(r.movie_id)) avg.set(r.movie_id, []);
-      avg.get(r.movie_id).push(Number(r.rating));
-    }
-    return [...avg.entries()]
-      .map(([movieId, vals]) => ({ movieId, avg: vals.reduce((a,b)=>a+b,0)/vals.length, count: vals.length }))
-      .sort((a,b) => b.avg - a.avg || b.count - a.count)
-      .slice(0, topN)
-      .map(x => ({ ...moviesById.get(x.movieId), score: scoreTenFromRating(x.avg), reason: 'Popular (cold-start fallback)' }))
-      .filter(x => x.id);
-  }
-
-  const similarities = [];
-  for (const [otherUser, otherRatings] of userRatings.entries()) {
-    if (otherUser === Number(userId)) continue;
-    const a = Object.fromEntries([...target.entries()].map(([k,v]) => [k,v]));
-    const b = Object.fromEntries([...otherRatings.entries()].map(([k,v]) => [k,v]));
-    const sim = cosine(a,b);
-    if (sim > 0) similarities.push({ sim, otherRatings });
-  }
-
-  const scores = new Map();
-  const weights = new Map();
-  for (const { sim, otherRatings } of similarities) {
-    for (const [movieId, rating] of otherRatings.entries()) {
-      if (target.has(movieId)) continue;
-      scores.set(movieId, (scores.get(movieId) || 0) + sim * Number(rating));
-      weights.set(movieId, (weights.get(movieId) || 0) + sim);
-    }
-  }
-
-  const seenTitles = new Set();
-  const ranked = [...scores.entries()]
-    .filter(([movieId]) => (weights.get(movieId) || 0) > 0)
-    .map(([movieId, total]) => ({
-      ...moviesById.get(movieId),
-      score: scoreTenFromRating(total / weights.get(movieId)),
-      reason: 'Similar users liked this'
-    }))
-    .filter(x => x.id && !ratedTitles.has((x.title||'').toLowerCase().trim()))
-    .filter(x => { const k=(x.title||'').toLowerCase().trim(); if(seenTitles.has(k)) return false; seenTitles.add(k); return true; })
-    .sort((a,b) => b.score - a.score || a.title.localeCompare(b.title))
-    .slice(0, topN);
-
-  return ranked.length ? ranked : recommendCollaborative(-1, topN);
-}
-
-async function loadFromSupabase() {
-  const res = await fetch('config.json');
-  if (!res.ok) throw new Error('No config.json');
-  const config = await res.json();
-  const url = String(config.supabaseUrl || '').trim().replace(/\/+$/, '').replace(/\/rest\/v1.*$/i, '');
-  const key = String(config.supabasePublishableKey || config.supabaseAnonKey || '').trim();
-  if (!url || !key || url.includes('YOUR_') || key.includes('YOUR_')) throw new Error('Supabase not configured');
-
-  const headers = { apikey: key, Authorization: `Bearer ${key}` };
-  const [moviesRes, ratingsRes] = await Promise.all([
-    fetch(`${url}/rest/v1/movies?select=*`, { headers }),
-    fetch(`${url}/rest/v1/ratings?select=*`, { headers })
-  ]);
-  if (!moviesRes.ok || !ratingsRes.ok) throw new Error('Supabase request failed');
-  const movies = await moviesRes.json();
-  const ratings = await ratingsRes.json();
-  if (!Array.isArray(movies) || !Array.isArray(ratings) || !movies.length) throw new Error('No Supabase data');
-  return { movies, ratings, source: 'Supabase' };
-}
-
-function renderCards(list, elId) {
-  const el = document.getElementById(elId);
-  const seen = new Set();
-  const unique = list.filter(item => {
-    const k = (item.title || '').toLowerCase().trim();
-    if (!k || seen.has(k)) return false;
-    seen.add(k);
-    return true;
+function bindWatchButtons(scope=document) {
+  scope.querySelectorAll('[data-watch-id]').forEach(btn => {
+    btn.onclick = async () => {
+      const id = Number(btn.getAttribute('data-watch-id'));
+      const adding = !watchlistIds.has(id);
+      if (authToken) {
+        try {
+          const res = await fetch(adding ? '/api/watchlist' : `/api/watchlist/${id}`, {
+            method: adding ? 'POST' : 'DELETE',
+            headers: authHeaders(),
+            body: adding ? JSON.stringify({ movie_id: id }) : undefined
+          });
+          if (res.ok) {
+            const data = await res.json();
+            watchlistIds = new Set((data.watchlist || []).map(Number));
+            saveWatchlistLocal();
+          } else {
+            // fallback local
+            if (adding) watchlistIds.add(id); else watchlistIds.delete(id); saveWatchlistLocal();
+          }
+        } catch { if (adding) watchlistIds.add(id); else watchlistIds.delete(id); saveWatchlistLocal(); }
+      } else {
+        if (adding) watchlistIds.add(id); else watchlistIds.delete(id); saveWatchlistLocal();
+      }
+      refreshAllCards();
+      loadWatchlist();
+      loadPersonal();
+    };
   });
-  el.innerHTML = unique.map(item => {
-    const poster = item.poster_url || '';
-    const initials = (item.title.match(/\b\w/g) || []).join('').slice(0, 2).toUpperCase();
-    const hue = (item.id * 37) % 360;
-    return `
-      <article class="movie-card">
-        <div class="poster-wrap">
-          <img class="poster" src="${poster}" alt="${item.title} poster" loading="lazy" onerror="this.style.display='none'; document.getElementById('ph-${item.id}').style.display='flex';">
-          <div class="poster-placeholder" id="ph-${item.id}" style="background: linear-gradient(135deg, hsl(${hue}, 60%, 25%), hsl(${hue}, 60%, 40%)); display:none;">
-            <span class="placeholder-initials">${initials}</span>
-          </div>
-        </div>
-        <div class="movie-body">
-          <h4 class="movie-title">${item.title}</h4>
-          <div class="movie-genres">${(item.genres || []).join(', ')}</div>
-          <div class="movie-meta">
-            <span class="score">Score: ${item.score}/10</span>
-            <span class="reason">${item.reason}</span>
-          </div>
-        </div>
-      </article>`;
-  }).join('');
 }
 
-function updateFeatured() {
-  const movieId = Number(document.getElementById('movieSelect').value);
-  const movie = MOVIES.find(m => m.id === movieId) || MOVIES[0];
-  if (!movie) return;
-  const poster = document.getElementById('featuredPoster');
-  poster.onerror = () => { poster.style.display = 'none'; };
-  poster.style.display = '';
-  poster.src = movie.poster_url || '';
-  poster.alt = movie.title + ' poster';
-  document.getElementById('featuredTitle').textContent = movie.title;
-  document.getElementById('featuredGenres').textContent = (movie.genres || []).join(' | ');
-  document.getElementById('heroBg').style.backgroundImage = movie.poster_url ? `url('${movie.poster_url}')` : 'none';
+function refreshAllCards() {
+  // re-render current card buttons by toggling classes/text
+  document.querySelectorAll('[data-watch-id]').forEach(btn => {
+    const id = Number(btn.getAttribute('data-watch-id'));
+    const inW = watchlistIds.has(id);
+    btn.classList.toggle('active', inW);
+    btn.textContent = inW ? '♥ Saved' : '♡ Watchlist';
+  });
+}
+
+function setStats(moviesCount, ratingsCount, usersCount) {
+  statMovies.textContent = moviesCount;
+  statRatings.textContent = ratingsCount;
+  statUsers.textContent = usersCount;
+}
+
+function populateControls(movieList, users) {
+  movieSelect.innerHTML = movieList.map(m => `<option value="${m.movie_id}">${m.title}</option>`).join('');
+  userSelect.innerHTML = users.map(u => `<option value="${u}">User ${u}</option>`).join('');
+}
+
+async function fetchJson(url, options={}) {
+  const res = await fetch(url, options);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.json();
+}
+
+async function loadCatalog() {
+  try {
+    const [moviesRes, statsRes, ratingsRes] = await Promise.all([
+      fetchJson('/api/movies'),
+      fetchJson('/api/stats').catch(() => null),
+      fetchJson('/api/ratings').catch(() => null)
+    ]);
+    const movieList = moviesRes.movies || [];
+    moviesById = {};
+    movieList.forEach(m => { moviesById[m.movie_id] = m; });
+    if (ratingsRes && ratingsRes.ratings) ratings = ratingsRes.ratings;
+    const users = statsRes?.users?.length ? statsRes.users : [...new Set(ratings.map(r => r.user_id))].sort((a,b)=>a-b);
+    setStats(movieList.length || Object.keys(localMovies).length, statsRes?.ratings ?? ratings.length, statsRes?.users_count ?? users.length);
+    populateControls(movieList.length ? movieList : Object.values(localMovies), users.length ? users : [1,2,3,4,5,6,7,8]);
+    return true;
+  } catch {
+    const movieList = Object.values(localMovies);
+    const users = [...new Set(localRatings.map(r => r.user_id))].sort((a,b)=>a-b);
+    setStats(movieList.length, localRatings.length, users.length);
+    populateControls(movieList, users);
+    return false;
+  }
+}
+
+function explainContent(seed, candidate) {
+  const shared = candidate.genres.filter(g => seed.genres.includes(g));
+  if (shared.length) return `Similar because both are ${shared.slice(0,2).join(' and ')}`;
+  return 'Similar style/metadata';
+}
+
+function recommendContentLocal(movieId) {
+  const seed = moviesById[movieId];
+  if (!seed) return [];
+  const seedGenres = new Set(seed.genres);
+  const seedWords = new Set((seed.title || '').toLowerCase().split(/\s+/).filter(Boolean));
+  return Object.values(moviesById).filter(m => m.movie_id !== movieId).map(m => {
+    const overlap = m.genres.filter(g => seedGenres.has(g)).length;
+    const union = new Set([...m.genres, ...seed.genres]).size || 1;
+    const titleOverlap = (m.title || '').toLowerCase().split(/\s+/).filter(w => seedWords.has(w)).length;
+    const score = Math.max(1, Math.min(10, ((overlap/union)*7 + Math.min(1,titleOverlap/2)*3) * 1.6));
+    return { ...m, score: Number(score.toFixed(1)), reason: explainContent(seed, m) };
+  }).sort((a,b)=>b.score-a.score || a.title.localeCompare(b.title)).slice(0,10);
+}
+
+function recommendCollaborativeLocal(userId) {
+  const byUser = new Map();
+  ratings.forEach(r => { if (!byUser.has(r.user_id)) byUser.set(r.user_id, []); byUser.get(r.user_id).push(r.movie_id); });
+  const target = new Set(byUser.get(userId) || []);
+  if (!target.size) return recommendPopularLocal(10);
+  const scores = new Map();
+  byUser.forEach((movieIds, otherUser) => {
+    if (otherUser === userId) return;
+    const other = new Set(movieIds);
+    const common = [...target].filter(id => other.has(id)).length;
+    if (!common) return;
+    movieIds.forEach(id => { if (!target.has(id)) scores.set(id, (scores.get(id)||0)+common); });
+  });
+  return [...scores.entries()].map(([id,score]) => {
+    const m = moviesById[id]; if (!m) return null;
+    return { ...m, score: Number(Math.min(9.8, 5 + score).toFixed(1)), reason: 'Users with similar taste liked this' };
+  }).filter(Boolean).sort((a,b)=>b.score-a.score).slice(0,10);
+}
+
+function recommendPopularLocal(topN=10) {
+  const counts = {};
+  ratings.forEach(r => { counts[r.movie_id] = (counts[r.movie_id]||0)+1; });
+  return Object.values(moviesById).map(m => ({...m, score: Number(Math.min(9.5, 5 + (counts[m.movie_id]||0)*0.4).toFixed(1)), reason: counts[m.movie_id] ? 'Popular/trending' : 'Discovery pick'}))
+    .sort((a,b)=>b.score-a.score).slice(0,topN);
 }
 
 async function loadContent() {
-  const movieId = document.getElementById('movieSelect').value;
-  // Try Flask API first (works on Render/local Flask), fall back to local JS
+  const movieId = Number(movieSelect.value);
   try {
-    const res = await fetch(\/api/recommend/content/\?top_n=10&min_score=3.0\);
-    if (res.ok) {
-      const data = await res.json();
-      if (data.recommendations && data.recommendations.length) {
-        renderCards(data.recommendations.map(m => ({
-          ...m,
-          id: m.movie_id,
-          genres: Array.isArray(m.genres) ? m.genres : String(m.genres || '').split('|')
-        })), 'contentResults');
-        return;
-      }
-    }
-  } catch (e) { /* fallback to local */ }
-  renderCards(recommendContentBased(movieId, 10, 3.0), 'contentResults');
+    const data = await fetchJson(`/api/recommend/content/${movieId}?top_n=10`);
+    renderMovies(contentResults, data.recommendations || [], 'Similar movie');
+  } catch {
+    renderMovies(contentResults, recommendContentLocal(movieId), 'Similar movie');
+  }
 }
 
 async function loadCollaborative() {
-  const userId = document.getElementById('userSelect').value;
+  const userId = Number(userSelect.value);
   try {
-    const res = await fetch(\/api/recommend/collaborative/\?top_n=10\);
-    if (res.ok) {
-      const data = await res.json();
-      if (data.recommendations && data.recommendations.length) {
-        renderCards(data.recommendations.map(m => ({
-          ...m,
-          id: m.movie_id,
-          genres: Array.isArray(m.genres) ? m.genres : String(m.genres || '').split('|')
-        })), 'collabResults');
-        return;
-      }
-    }
-  } catch (e) { /* fallback to local */ }
-  renderCards(recommendCollaborative(userId, 10), 'collabResults');
+    const data = await fetchJson(`/api/recommend/collaborative/${userId}?top_n=10`);
+    renderMovies(collabResults, data.recommendations || [], 'Collaborative');
+  } catch {
+    renderMovies(collabResults, recommendCollaborativeLocal(userId), 'Collaborative');
+  }
+}
+
+async function updateFeatured() {
+  const userId = Number(userSelect.value) || 1;
+  try {
+    const data = await fetchJson(`/api/recommend/hybrid/${userId}?top_n=10`);
+    renderMovies(featuredGrid, data.recommendations || [], 'Hybrid');
+  } catch {
+    const hybrid = [...recommendContentLocal(Number(movieSelect.value) || 1).slice(0,5), ...recommendCollaborativeLocal(userId).slice(0,5)];
+    const seen = new Set(); const merged = [];
+    hybrid.forEach(m => { if (!seen.has(m.movie_id)) { seen.add(m.movie_id); merged.push(m); } });
+    renderMovies(featuredGrid, merged.slice(0,10), 'Hybrid');
+  }
+}
+
+async function loadWatchlist() {
+  const target = document.getElementById('watchlistResults');
+  if (!target) return;
+  if (authToken) {
+    try {
+      const data = await fetchJson('/api/watchlist', { headers: authHeaders() });
+      watchlistIds = new Set((data.watchlist || []).map(Number)); saveWatchlistLocal();
+      renderMovies(target, (data.items || []).map(m => ({...m, reason: 'Saved to your watchlist', score: m.score || 8.0})), 'Watchlist');
+      return;
+    } catch { /* fall back local */ }
+  }
+  const items = [...watchlistIds].map(id => moviesById[id]).filter(Boolean).map(m => ({...m, reason:'Saved locally (log in to sync)', score:8.0}));
+  renderMovies(target, items, 'Watchlist');
+}
+
+async function loadPersonal() {
+  const target = document.getElementById('personalResults');
+  if (!target) return;
+  try {
+    const data = await fetchJson('/api/recommend/personal', { headers: authHeaders() });
+    renderMovies(target, data.recommendations || [], 'Personal');
+    return;
+  } catch { /* fallback */ }
+  // local fallback based on watchlist
+  if (watchlistIds.size) {
+    const merged = [];
+    const seen = new Set([...watchlistIds]);
+    [...watchlistIds].slice(0,5).forEach(id => {
+      recommendContentLocal(id).forEach(r => { if (!seen.has(r.movie_id)) { seen.add(r.movie_id); merged.push({...r, reason:'Personalized: similar to your watchlist'}); } });
+    });
+    renderMovies(target, merged.slice(0,10), 'Personal');
+  } else {
+    renderMovies(target, recommendPopularLocal(10).map(m=>({...m, reason:'Popular onboarding pick (cold start)'})), 'Personal');
+  }
+}
+
+async function register() {
+  const name = document.getElementById('authName').value.trim();
+  const email = document.getElementById('authEmail').value.trim();
+  const password = document.getElementById('authPassword').value;
+  const status = document.getElementById('authStatus');
+  try {
+    const data = await fetchJson('/api/auth/register', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({name,email,password}) });
+    setAuth(data.token, data.user);
+    status.textContent = `Registered and logged in as ${data.user.name}.`;
+    await loadWatchlist(); await loadPersonal();
+  } catch (e) { status.textContent = 'Register failed. (API may be unavailable; use Render/Supabase deployment.)'; }
+}
+async function login() {
+  const email = document.getElementById('authEmail').value.trim();
+  const password = document.getElementById('authPassword').value;
+  const status = document.getElementById('authStatus');
+  try {
+    const data = await fetchJson('/api/auth/login', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({email,password}) });
+    setAuth(data.token, data.user);
+    status.textContent = `Logged in as ${data.user.name}.`;
+    await loadWatchlist(); await loadPersonal();
+  } catch (e) { status.textContent = 'Login failed. Check credentials or API availability.'; }
+}
+async function logout() {
+  setAuth('', null);
+  watchlistIds = new Set(JSON.parse(localStorage.getItem('watchlist') || '[]'));
+  document.getElementById('authStatus').textContent = 'Logged out.';
+  await loadWatchlist(); await loadPersonal();
+}
+
+async function restoreSession() {
+  if (!authToken) return;
+  try {
+    const data = await fetchJson('/api/auth/me', { headers: authHeaders() });
+    currentUser = data.user;
+    setAuth(authToken, currentUser);
+    watchlistIds = new Set((data.user.watchlist || []).map(Number));
+    saveWatchlistLocal();
+  } catch {
+    // keep local mode
+  }
 }
 
 async function init() {
-  let source = 'built-in sample data';
-  try {
-    const data = await loadFromSupabase();
-    const seen = new Set();
-    MOVIES = data.movies.map(normalizeMovie).filter(m => {
-      const key = m.title.toLowerCase().trim();
-      if (seen.has(key)) return false;
-      seen.add(key);
-      return true;
-    });
-    RATINGS = data.ratings.map(r => ({ user_id: Number(r.user_id), movie_id: Number(r.movie_id), rating: Number(r.rating) }));
-    source = 'Supabase';
-  } catch (e) {
-    MOVIES = FALLBACK_MOVIES.map(normalizeMovie);
-    RATINGS = FALLBACK_RATINGS;
-  }
-
-  document.getElementById('dataStatus').textContent = `Data source: ${source}.`;
-
-  const movieSelect = document.getElementById('movieSelect');
-  MOVIES.forEach(m => {
-    const opt = document.createElement('option');
-    opt.value = m.id;
-    opt.textContent = `${m.title} (${m.genres.join(', ')})`;
-    movieSelect.appendChild(opt);
-  });
-  movieSelect.addEventListener('change', () => { updateFeatured(); loadContent(); });
-
-  const users = [...new Set(RATINGS.map(r => r.user_id))].sort((a,b)=>a-b);
-  const userSelect = document.getElementById('userSelect');
-  users.forEach(u => {
-    const opt = document.createElement('option');
-    opt.value = u;
-    opt.textContent = `User ${u}`;
-    userSelect.appendChild(opt);
-  });
-
-  document.getElementById('contentBtn').addEventListener('click', loadContent);
-  document.getElementById('collabBtn').addEventListener('click', loadCollaborative);
-
-  updateFeatured();
-  loadContent();
-  loadCollaborative();
+  await loadCatalog();
+  await restoreSession();
+  document.getElementById('contentBtn').addEventListener('click', async () => { await loadContent(); await updateFeatured(); });
+  document.getElementById('collabBtn').addEventListener('click', async () => { await loadCollaborative(); await updateFeatured(); });
+  document.getElementById('personalBtn').addEventListener('click', loadPersonal);
+  document.getElementById('registerBtn').addEventListener('click', register);
+  document.getElementById('loginBtn').addEventListener('click', login);
+  document.getElementById('logoutBtn').addEventListener('click', logout);
+  document.getElementById('contentMovie').addEventListener('change', async () => { await loadContent(); await updateFeatured(); });
+  document.getElementById('userSelect').addEventListener('change', async () => { await loadCollaborative(); await updateFeatured(); });
+  await loadContent();
+  await loadCollaborative();
+  await updateFeatured();
+  await loadWatchlist();
+  await loadPersonal();
 }
 
 init();

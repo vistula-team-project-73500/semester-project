@@ -4,6 +4,9 @@ from pathlib import Path
 
 from flask import Flask, jsonify, request, send_from_directory
 from flask_cors import CORS
+from werkzeug.security import generate_password_hash, check_password_hash
+from itsdangerous import URLSafeTimedSerializer, BadSignature, SignatureExpired
+import uuid
 
 from recommender import (
     load_movies,
@@ -18,6 +21,13 @@ from recommender import (
 
 app = Flask(__name__, static_folder=".", static_url_path="")
 CORS(app)
+app.config['SECRET_KEY'] = os.environ.get('SECRET_KEY', 'dev-secret-change-me')
+_token_serializer = URLSafeTimedSerializer(app.config['SECRET_KEY'])
+
+# In-memory fallback stores (used when Supabase is not configured)
+USERS = {}       # email -> user dict
+WATCHLIST = {}   # user_id -> set(movie_ids)
+TOKENS = {}      # token -> user_id (simple fallback)
 
 # --- Load config (env vars take priority, then config.json) ---
 BASE_DIR = Path(__file__).resolve().parent
@@ -46,6 +56,68 @@ DB = DatabaseManager(CONFIG.get("supabaseUrl"), CONFIG.get("supabaseKey"))
 DB.connect()
 AI = AIAssistant()
 
+def _make_token(user_id):
+    return _token_serializer.dumps({"uid": user_id})
+
+def _user_from_request():
+    auth = request.headers.get("Authorization", "")
+    token = ""
+    if auth.lower().startswith("bearer "):
+        token = auth.split(" ", 1)[1].strip()
+    if not token:
+        token = request.args.get("token", "")
+    if not token:
+        return None
+    try:
+        data = _token_serializer.loads(token, max_age=60*60*24*30)
+        uid = data.get("uid")
+    except Exception:
+        return None
+    # DB-backed
+    if DB._connected:
+        try:
+            res = DB._supabase.table("app_users").select("*").eq("id", uid).limit(1).execute()
+            if res.data:
+                u = res.data[0]
+                u.pop("password_hash", None)
+                return u
+        except Exception:
+            pass
+    for u in USERS.values():
+        if u.get("id") == uid:
+            safe = dict(u); safe.pop("password_hash", None); return safe
+    return None
+
+def _get_watchlist_ids(user_id):
+    if DB._connected:
+        try:
+            res = DB._supabase.table("watchlist").select("movie_id").eq("user_id", user_id).execute()
+            return [int(r["movie_id"]) for r in (res.data or [])]
+        except Exception:
+            pass
+    return sorted(list(WATCHLIST.get(user_id, set())))
+
+def _add_watchlist(user_id, movie_id):
+    if DB._connected:
+        try:
+            DB._supabase.table("watchlist").upsert({"user_id": user_id, "movie_id": int(movie_id)}).execute()
+            return _get_watchlist_ids(user_id)
+        except Exception:
+            pass
+    WATCHLIST.setdefault(user_id, set()).add(int(movie_id))
+    return sorted(list(WATCHLIST[user_id]))
+
+def _remove_watchlist(user_id, movie_id):
+    if DB._connected:
+        try:
+            DB._supabase.table("watchlist").delete().eq("user_id", user_id).eq("movie_id", int(movie_id)).execute()
+            return _get_watchlist_ids(user_id)
+        except Exception:
+            pass
+    WATCHLIST.setdefault(user_id, set()).discard(int(movie_id))
+    return sorted(list(WATCHLIST.get(user_id, set())))
+
+
 # --- Data (CSV fallback, enriched by DB when available) ---
 MOVIES = load_movies()
 RATINGS = load_ratings()
@@ -70,6 +142,7 @@ def _get_movies():
                         "title": row.get("title", ""),
                         "genres": genres,
                         "poster_url": row.get("poster_url", ""),
+                        "description": row.get("description", ""),
                     }
                 if movies:
                     return movies
@@ -225,6 +298,175 @@ def api_search():
             results.append(m)
     return jsonify({"query": query, "results": results, "total": len(results)})
 
+
+
+# --- Auth (accounts) ---
+@app.post("/api/auth/register")
+def api_register():
+    payload = request.get_json(silent=True) or {}
+    name = (payload.get("name") or "").strip()
+    email = (payload.get("email") or "").strip().lower()
+    password = payload.get("password") or ""
+    if not name or not email or len(password) < 6:
+        return jsonify({"error": "name, email and password (min 6 chars) are required"}), 400
+
+    if DB._connected:
+        try:
+            existing = DB._supabase.table("app_users").select("id").eq("email", email).limit(1).execute()
+            if existing.data:
+                return jsonify({"error": "Email already registered"}), 409
+            uid = str(uuid.uuid4())
+            row = {"id": uid, "name": name, "email": email, "password_hash": generate_password_hash(password)}
+            DB._supabase.table("app_users").insert(row).execute()
+            token = _make_token(uid)
+            return jsonify({"token": token, "user": {"id": uid, "name": name, "email": email}}), 201
+        except Exception as e:
+            # fall back to memory if table missing
+            pass
+
+    if email in USERS:
+        return jsonify({"error": "Email already registered"}), 409
+    uid = str(uuid.uuid4())
+    USERS[email] = {"id": uid, "name": name, "email": email, "password_hash": generate_password_hash(password)}
+    token = _make_token(uid)
+    return jsonify({"token": token, "user": {"id": uid, "name": name, "email": email}}), 201
+
+
+@app.post("/api/auth/login")
+def api_login():
+    payload = request.get_json(silent=True) or {}
+    email = (payload.get("email") or "").strip().lower()
+    password = payload.get("password") or ""
+    if not email or not password:
+        return jsonify({"error": "email and password are required"}), 400
+
+    if DB._connected:
+        try:
+            res = DB._supabase.table("app_users").select("*").eq("email", email).limit(1).execute()
+            if res.data:
+                u = res.data[0]
+                if not check_password_hash(u.get("password_hash", ""), password):
+                    return jsonify({"error": "Invalid credentials"}), 401
+                token = _make_token(u["id"])
+                return jsonify({"token": token, "user": {"id": u["id"], "name": u.get("name",""), "email": u.get("email","")}})
+        except Exception:
+            pass
+
+    u = USERS.get(email)
+    if not u or not check_password_hash(u.get("password_hash", ""), password):
+        return jsonify({"error": "Invalid credentials"}), 401
+    token = _make_token(u["id"])
+    return jsonify({"token": token, "user": {"id": u["id"], "name": u.get("name",""), "email": u.get("email","")}})
+
+
+@app.get("/api/auth/me")
+def api_me():
+    user = _user_from_request()
+    if not user:
+        return jsonify({"error": "Unauthorized"}), 401
+    user["watchlist"] = _get_watchlist_ids(user["id"])
+    return jsonify({"user": user})
+
+
+# --- Watchlist / liked movies ---
+@app.get("/api/watchlist")
+def api_watchlist():
+    user = _user_from_request()
+    if not user:
+        return jsonify({"error": "Unauthorized"}), 401
+    ids = _get_watchlist_ids(user["id"])
+    movies = _get_movies()
+    items = []
+    for mid in ids:
+        m = movies.get(int(mid))
+        if m:
+            items.append(m)
+    return jsonify({"user_id": user["id"], "watchlist": ids, "items": items})
+
+
+@app.post("/api/watchlist")
+def api_watchlist_add():
+    user = _user_from_request()
+    if not user:
+        return jsonify({"error": "Unauthorized"}), 401
+    payload = request.get_json(silent=True) or {}
+    movie_id = payload.get("movie_id")
+    if movie_id is None:
+        return jsonify({"error": "movie_id is required"}), 400
+    ids = _add_watchlist(user["id"], int(movie_id))
+    return jsonify({"status": "ok", "watchlist": ids}), 201
+
+
+@app.delete("/api/watchlist/<int:movie_id>")
+def api_watchlist_remove(movie_id):
+    user = _user_from_request()
+    if not user:
+        return jsonify({"error": "Unauthorized"}), 401
+    ids = _remove_watchlist(user["id"], movie_id)
+    return jsonify({"status": "ok", "watchlist": ids})
+
+
+@app.get("/api/recommend/personal")
+def api_recommend_personal():
+    """Personalized recommendations using watchlist/likes as signals (cold-start friendly)."""
+    user = _user_from_request()
+    movies = _get_movies()
+    watchlist_ids = []
+    if user:
+        watchlist_ids = _get_watchlist_ids(user["id"])
+
+    # If user has watchlist, use content-based from liked movies + popular blend
+    if watchlist_ids:
+        # build a pseudo-user profile by merging content recs from watchlist items
+        candidate_scores = {}
+        for wid in watchlist_ids[:5]:
+            if int(wid) in movies:
+                for rec in recommend_content_based(int(wid), movies, top_n=10, min_score=1.0):
+                    mid = rec["movie_id"]
+                    if mid in watchlist_ids:
+                        continue
+                    entry = candidate_scores.setdefault(mid, {"rec": rec, "score": 0.0, "hits": 0})
+                    entry["score"] += float(rec.get("score", 0))
+                    entry["hits"] += 1
+        ranked = []
+        for mid, e in candidate_scores.items():
+            rec = dict(e["rec"])
+            rec["score"] = round(min(10.0, (e["score"] / max(1, e["hits"])) + min(1.5, e["hits"] * 0.3)), 1)
+            rec["reason"] = "Personalized: similar to your watchlist"
+            ranked.append(rec)
+        ranked.sort(key=lambda x: (-x["score"], x["title"].lower()))
+        # fill with popular if needed
+        if len(ranked) < 10:
+            seen = {r["movie_id"] for r in ranked} | set(int(x) for x in watchlist_ids)
+            for m in movies.values():
+                if m["movie_id"] in seen:
+                    continue
+                ranked.append({**m, "score": 6.0, "reason": "Popular pick to explore"})
+                if len(ranked) >= 10:
+                    break
+        return jsonify({
+            "mode": "personalized-watchlist",
+            "user_id": user["id"] if user else None,
+            "watchlist_count": len(watchlist_ids),
+            "recommendations": ranked[:10]
+        })
+
+    # Cold start: popular/diverse onboarding picks
+    popular = []
+    # use ratings count as popularity
+    counts = {}
+    for r in _get_ratings():
+        counts[r["movie_id"]] = counts.get(r["movie_id"], 0) + 1
+    for m in movies.values():
+        popular.append({**m, "score": round(5.0 + min(4.0, counts.get(m["movie_id"], 0) * 0.3), 1),
+                        "reason": "Popular onboarding pick (cold start)"})
+    popular.sort(key=lambda x: (-x["score"], x["title"].lower()))
+    return jsonify({
+        "mode": "cold-start-popular",
+        "user_id": user["id"] if user else None,
+        "watchlist_count": 0,
+        "recommendations": popular[:10]
+    })
 
 # --- Supabase-backed favorites (grade 5 / SQL demo) ---
 @app.get("/api/favorites/<int:user_id>")

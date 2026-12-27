@@ -170,7 +170,8 @@ class DatabaseManager:
                         "id": int(row["movie_id"]),
                         "title": row["title"],
                         "genres": row["genres"].split("|"),
-                        "poster_url": row.get("poster_url", "")
+                        "poster_url": row.get("poster_url", ""),
+                        "description": row.get("description", "")
                     })
             return movies
         except Exception as e:
@@ -572,180 +573,275 @@ class RecommendationEngine:
         if self.user_manager:
             self.user_manager.toggle_favorite(user_id, movie_ids)  # Toggles, but we'll handle differently
     
+    def _popularity_scores(self):
+        counts = defaultdict(int)
+        totals = defaultdict(float)
+        for r in self.ratings:
+            mid = r.get("movie_id")
+            rating = float(r.get("rating", 0))
+            counts[mid] += 1
+            totals[mid] += rating
+        pop = {}
+        max_count = max(counts.values()) if counts else 1
+        for mid in self.movies.keys():
+            c = counts.get(mid, 0)
+            avg = (totals[mid] / c) if c else 0
+            # Bayesian-ish blend: average rating + confidence from count
+            confidence = c / max_count
+            pop[mid] = (0.7 * (avg / 5.0) + 0.3 * confidence)
+        return pop
+
+    def _description_sim(self, target, other):
+        # lightweight token overlap over title+description+genres
+        def tokens(m):
+            text = f"{m.get('title','')} {m.get('description','')} {' '.join(m.get('genres',[]))}".lower()
+            return {t for t in ''.join(ch if ch.isalnum() else ' ' for ch in text).split() if len(t) > 2}
+        a, b = tokens(target), tokens(other)
+        if not a or not b:
+            return 0.0
+        return len(a & b) / len(a | b)
+
     def recommend_content_based(self, movie_id, top_n=10, min_score=3.0):
-        """Content-based recommendation using genres and title keywords."""
+        """Content-based recommendation using genres, title, and description."""
         if movie_id not in self.movies:
             return []
-        
+
         target = self.movies[movie_id]
         genre_vec = self.genre_vectors.get(movie_id, {})
-        
+        pop = self._popularity_scores()
+
         scored = []
         for other_id, other in self.movies.items():
             if other_id == movie_id:
                 continue
-            
+
             # Genre similarity
             other_genre_vec = self.genre_vectors.get(other_id, {})
             genre_sim = compute_cosine_similarity(genre_vec, other_genre_vec)
-            
+
             # Title similarity (simple word overlap)
             target_title = target.get("title", "").lower()
             other_title = other.get("title", "").lower()
             target_words = set(target_title.split())
             other_words = set(other_title.split())
-            
-            title_sim = 0
-            if target_words and other_words:
-                intersection = len(target_words & other_words)
-                union = len(target_words | other_words)
-                title_sim = intersection / union if union > 0 else 0
-            
-            # Combined: 70% genre, 30% title
-            combined = 0.7 * genre_sim + 0.3 * title_sim
+            title_sim = (len(target_words & other_words) / len(target_words | other_words)) if (target_words and other_words) else 0
+
+            # Description/token similarity (metadata/plot keywords)
+            desc_sim = self._description_sim(target, other)
+
+            # Combined: 55% genre, 20% title, 20% description, 5% popularity
+            combined = 0.55 * genre_sim + 0.20 * title_sim + 0.20 * desc_sim + 0.05 * pop.get(other_id, 0)
             score = round(max(1.0, min(10.0, combined * 10)), 1)
-            
+
             if score >= min_score:
                 scored.append({
                     "movie_id": other_id,
                     "title": other.get("title", ""),
                     "genres": other.get("genres", []),
                     "poster_url": other.get("poster_url", ""),
+                    "description": other.get("description", ""),
                     "score": score,
-                    "reason": "Similar genres and title keywords"
+                    "reason": "Similar genres, keywords, and description"
                 })
-        
+
         scored.sort(key=lambda x: (-x["score"], x["title"].lower()))
         return scored[:top_n]
     
-    def recommend_collaborative(self, user_id, top_n=10):
-        """Collaborative filtering based on similar users."""
-        # Build user-rating map
-        user_ratings = defaultdict(list)
+    def _user_rating_map(self):
+        by_user = defaultdict(dict)
         for r in self.ratings:
-            user_ratings[r["user_id"]].append(r["movie_id"])
-        
-        if user_id not in user_ratings:
-            # Cold start: return most popular/rated movies
-            movie_scores = defaultdict(float)
-            movie_counts = defaultdict(int)
-            for r in self.ratings:
-                movie_scores[r["movie_id"]] += r.get("rating", 1)
-                movie_counts[r["movie_id"]] += 1
-            
-            ranked = []
-            for mid, avg in movie_scores.items():
-                count = movie_counts.get(mid, 1)
-                score = round(max(1.0, min(10.0, (avg / count) * 2)), 1) if count > 0 else 5.0
-                ranked.append({
-                    "movie_id": mid,
-                    "title": self.movies.get(mid, {}).get("title", ""),
-                    "genres": self.movies.get(mid, {}).get("genres", []),
-                    "poster_url": self.movies.get(mid, {}).get("poster_url", ""),
-                    "score": score,
-                    "reason": "Popular (cold-start fallback)"
-                })
-            
-            ranked.sort(key=lambda x: (-x["score"], x["title"].lower()))
-            return ranked[:top_n]
-        
-        target_ratings = user_ratings[user_id]
-        
-        # Find similar users using cosine similarity on rating vectors
-        similarities = []
-        for other_user, other_ratings in user_ratings.items():
-            if other_user == user_id:
-                continue
-            
-            # Compute similarity based on overlapping rated movies
-            common_movies = set(target_ratings) & set(other_ratings)
-            if not common_movies:
-                continue
-            
-            # Simple: Jaccard similarity on rated movies
-            union = len(set(target_ratings) | set(other_ratings))
-            jaccard = len(common_movies) / union if union > 0 else 0
-            
-            if jaccard > 0:
-                similarities.append((other_user, jaccard))
-        
-        # Sort by similarity
-        similarities.sort(key=lambda x: -x[1])
-        
-        # Weighted scoring from similar users
-        movie_scores = defaultdict(float)
-        movie_weights = defaultdict(float)
-        
-        for similar_user, sim in similarities[:5]:  # Top 5 similar users
-            other_rated = user_ratings.get(similar_user, [])
-            for movie_id in other_rated:
-                if movie_id in user_ratings.get(user_id, []):
-                    continue  # Don't recommend already-rated movies
-                
-                movie_scores[movie_id] += sim * 5  # Rating out of 5, scale to 10
-                movie_weights[movie_id] += sim
-        
-        # Build ranked results
-        ranked = []
-        for movie_id, total_score in movie_scores.items():
-            weight = movie_weights.get(movie_id, 1)
-            final_score = round(total_score / weight, 1) if weight > 0 else 5.0
-            
-            ranked.append({
-                "movie_id": movie_id,
-                "title": self.movies.get(movie_id, {}).get("title", ""),
-                "genres": self.movies.get(movie_id, {}).get("genres", []),
-                "poster_url": self.movies.get(movie_id, {}).get("poster_url", ""),
-                "score": final_score,
-                "reason": "Similar users liked this"
-            })
-        
-        # Sort by score
+            by_user[r["user_id"]][r["movie_id"]] = float(r.get("rating", 0))
+        return by_user
+
+    def _popular_ranked(self, top_n=10, exclude=None):
+        exclude = exclude or set()
+        counts = defaultdict(int); totals = defaultdict(float)
+        for r in self.ratings:
+            mid = r.get("movie_id"); counts[mid] += 1; totals[mid] += float(r.get("rating", 0))
+        ranked = []; max_count = max(counts.values()) if counts else 1
+        for mid, m in self.movies.items():
+            if mid in exclude: continue
+            c = counts.get(mid, 0); avg = (totals[mid] / c) if c else 0
+            score = (avg / 5.0) * 8.0 + (c / max_count) * 2.0
+            if c == 0: score = 3.5
+            ranked.append({"movie_id": mid, "title": m.get("title",""), "genres": m.get("genres",[]),
+                "poster_url": m.get("poster_url",""), "description": m.get("description",""),
+                "score": round(max(1.0, min(10.0, score)), 1),
+                "reason": "Popular/trending (cold-start fallback)" if c else "Discovery pick (new/unrated)"})
         ranked.sort(key=lambda x: (-x["score"], x["title"].lower()))
-        
-        # If no results, fall back to content-based
-        if not ranked:
-            return self.recommend_content_based(list(self.movies.keys())[1] if self.movies else 1, top_n=top_n)
-        
         return ranked[:top_n]
-    
-    def recommend_hybrid(self, user_id, top_n=10):
-        """Hybrid: combine content-based and collaborative filtering.
-        
-        Grade 5: Meaningful integration of multiple approaches.
-        """
-        # Get content-based recommendations (for variety)
-        content_recs = []
-        if self.movies:
-            # Use a popular movie as the base
-            first_movie_id = list(self.movies.keys())[1] if len(self.movies) > 1 else list(self.movies.keys())[0]
-            content_recs = self.recommend_content_based(first_movie_id, top_n=top_n)
-        
-        # Get collaborative recommendations
-        collab_recs = self.recommend_collaborative(user_id, top_n=top_n)
-        
-        # Merge: de-duplicate, prefer collaborative for variety
-        seen_titles = set()
-        merged = []
-        
-        # First: add collaborative recommendations
-        for rec in collab_recs:
-            title_lower = rec["title"].lower()
-            if title_lower not in seen_titles:
-                seen_titles.add(title_lower)
-                merged.append(rec)
-        
-        # Then: fill with content-based
-        for rec in content_recs:
-            title_lower = rec["title"].lower()
-            if title_lower not in seen_titles and len(merged) < top_n:
-                seen_titles.add(title_lower)
-                merged.append(rec)
-        
-        # Final sort by score
-        merged.sort(key=lambda x: (-x["score"], x["title"].lower()))
-        return merged[:top_n]
-    
+
+    def recommend_collaborative(self, user_id, top_n=10):
+        """Collaborative filtering based on similar users (rating-pattern cosine)."""
+        user_ratings = self._user_rating_map()
+        if user_id not in user_ratings:
+            return self._popular_ranked(top_n=top_n)
+        target = user_ratings[user_id]; seen = set(target.keys())
+        sims = []
+        for other_user, other in user_ratings.items():
+            if other_user == user_id: continue
+            common = set(target.keys()) & set(other.keys())
+            if not common: continue
+            dot = sum(target[m] * other[m] for m in common)
+            na = math.sqrt(sum(target[m]*target[m] for m in common))
+            nb = math.sqrt(sum(other[m]*other[m] for m in common))
+            sim = (dot / (na * nb)) if (na and nb) else 0.0
+            overlap_boost = min(1.0, len(common) / 3.0)
+            sim = sim * (0.7 + 0.3 * overlap_boost)
+            if sim > 0: sims.append((other_user, sim, other))
+        sims.sort(key=lambda x: -x[1])
+        weighted = defaultdict(float); weights = defaultdict(float); evidence = defaultdict(int)
+        for _, sim, other in sims[:8]:
+            other_mean = sum(other.values()) / len(other)
+            for mid, rating in other.items():
+                if mid in seen or mid not in self.movies: continue
+                centered = (rating - other_mean)
+                weighted[mid] += sim * centered; weights[mid] += abs(sim); evidence[mid] += 1
+        ranked = []; target_mean = sum(target.values()) / len(target) if target else 3.5
+        for mid, total in weighted.items():
+            w = weights.get(mid, 1e-9); pred = max(1.0, min(5.0, target_mean + (total / w)))
+            conf = min(1.0, (evidence[mid] / 3.0)); score = (pred / 5.0) * 9.0 + conf
+            ranked.append({"movie_id": mid, "title": self.movies[mid].get("title",""), "genres": self.movies[mid].get("genres",[]),
+                "poster_url": self.movies[mid].get("poster_url",""), "description": self.movies[mid].get("description",""),
+                "score": round(max(1.0, min(10.0, score)), 1), "reason": "Users with similar taste liked this"})
+        ranked.sort(key=lambda x: (-x["score"], x["title"].lower()))
+        if not ranked:
+            best_mid = max(target.items(), key=lambda kv: (kv[1], -kv[0]))[0]
+            return self.recommend_content_based(best_mid, top_n=top_n, min_score=1.0)
+        return ranked[:top_n]
+
+    def recommend_hybrid(self, user_id, top_n=10, exclude_ids=None):
+        """Multi-stage hybrid: candidate generation -> filtering -> scoring -> re-ranking."""
+        exclude_ids = set(exclude_ids or [])
+        user_ratings = self._user_rating_map().get(user_id, {})
+        rated_ids = set(user_ratings.keys())
+        history_size = len(rated_ids)
+
+        # ---- Stage 1: Candidate generation (multiple sources) ----
+        candidates = {}
+
+        # Source A: collaborative
+        collab = self.recommend_collaborative(user_id, top_n=max(top_n * 3, 20))
+        for r in collab:
+            mid = r["movie_id"]
+            candidates.setdefault(mid, {"movie": self.movies.get(mid, {}), "collab": 0.0, "content": 0.0, "pop": 0.0, "reason": set()})
+            candidates[mid]["collab"] = max(candidates[mid]["collab"], float(r.get("score", 0)) / 10.0)
+            candidates[mid]["reason"].add("similar users")
+
+        # Source B: content-based from user's liked/high-rated movies (or popular seed for cold start)
+        seeds = []
+        if user_ratings:
+            liked = sorted(user_ratings.items(), key=lambda kv: (-kv[1], kv[0]))
+            seeds = [mid for mid, rating in liked if rating >= 4][:3]
+            if not seeds:
+                seeds = [liked[0][0]]
+        else:
+            # cold start: use popular movies as seeds
+            pop_seed = self._popular_ranked(top_n=3)
+            seeds = [m["movie_id"] for m in pop_seed]
+
+        for seed in seeds:
+            for r in self.recommend_content_based(seed, top_n=max(top_n * 2, 15), min_score=1.0):
+                mid = r["movie_id"]
+                candidates.setdefault(mid, {"movie": self.movies.get(mid, {}), "collab": 0.0, "content": 0.0, "pop": 0.0, "reason": set()})
+                candidates[mid]["content"] = max(candidates[mid]["content"], float(r.get("score", 0)) / 10.0)
+                candidates[mid]["reason"].add("similar to movies you liked")
+
+        # Source C: popularity/trending
+        for r in self._popular_ranked(top_n=max(top_n * 2, 15)):
+            mid = r["movie_id"]
+            candidates.setdefault(mid, {"movie": self.movies.get(mid, {}), "collab": 0.0, "content": 0.0, "pop": 0.0, "reason": set()})
+            candidates[mid]["pop"] = max(candidates[mid]["pop"], float(r.get("score", 0)) / 10.0)
+            candidates[mid]["reason"].add("popular")
+
+        # ---- Stage 2: Filtering ----
+        filtered = {}
+        for mid, c in candidates.items():
+            if mid in rated_ids or mid in exclude_ids:
+                continue
+            if mid not in self.movies:
+                continue
+            filtered[mid] = c
+
+        # If everything filtered (small catalog), allow rated items back except explicit excludes
+        if not filtered:
+            for mid, c in candidates.items():
+                if mid in exclude_ids or mid not in self.movies:
+                    continue
+                filtered[mid] = c
+
+        # ---- Stage 3: Scoring (dynamic weights) ----
+        # cold start -> content+popularity; warm -> collaborative
+        if history_size <= 1:
+            w_collab, w_content, w_pop = 0.15, 0.55, 0.30
+        elif history_size <= 4:
+            w_collab, w_content, w_pop = 0.35, 0.40, 0.25
+        else:
+            w_collab, w_content, w_pop = 0.55, 0.30, 0.15
+
+        # novelty: boost less-seen items slightly
+        rating_counts = defaultdict(int)
+        for rr in self.ratings:
+            rating_counts[rr["movie_id"]] += 1
+        max_count = max(rating_counts.values()) if rating_counts else 1
+
+        scored = []
+        for mid, c in filtered.items():
+            popularity_norm = rating_counts.get(mid, 0) / max_count
+            novelty = 1.0 - (popularity_norm * 0.5)  # mild boost for niche
+            base = (w_collab * c["collab"]) + (w_content * c["content"]) + (w_pop * c["pop"])
+            final = base * (0.85 + 0.15 * novelty)
+            score = round(max(1.0, min(10.0, final * 10)), 1)
+
+            reasons = list(c["reason"])
+            # human-friendly reason
+            if "similar users" in reasons and "similar to movies you liked" in reasons:
+                reason = "Hybrid: similar users + similar to movies you liked"
+            elif "similar users" in reasons:
+                reason = "Hybrid: recommended by similar users"
+            elif "similar to movies you liked" in reasons:
+                reason = "Hybrid: similar to movies you liked"
+            else:
+                reason = "Hybrid: popular/trending pick"
+
+            m = self.movies[mid]
+            scored.append({
+                "movie_id": mid,
+                "title": m.get("title", ""),
+                "genres": m.get("genres", []),
+                "poster_url": m.get("poster_url", ""),
+                "description": m.get("description", ""),
+                "score": score,
+                "reason": reason,
+                "_genres": m.get("genres", []),
+            })
+
+        # ---- Stage 4: Re-ranking (diversity) ----
+        scored.sort(key=lambda x: (-x["score"], x["title"].lower()))
+        ranked = []
+        genre_counts = defaultdict(int)
+        deferred = []
+        for item in scored:
+            top_genre = (item.get("_genres") or [""])[0]
+            if genre_counts[top_genre] >= 2 and len(ranked) < top_n:
+                # penalize over-represented genre, defer
+                item["score"] = max(1.0, round(item["score"] - 0.3, 1))
+                deferred.append(item)
+                continue
+            genre_counts[top_genre] += 1
+            ranked.append(item)
+            if len(ranked) >= top_n:
+                break
+        if len(ranked) < top_n:
+            for item in deferred:
+                ranked.append(item)
+                if len(ranked) >= top_n:
+                    break
+
+        for item in ranked:
+            item.pop("_genres", None)
+        return ranked[:top_n]
+
     def search_movies(self, query):
         """Search movies by title or genre.
         
@@ -839,6 +935,7 @@ def load_movies_from_csv(path=None):
                 "title": row["title"],
                 "genres": row["genres"].split("|") if row["genres"] else [],
                 "poster_url": row.get("poster_url", ""),
+                "description": row.get("description", ""),
             }
     return movies
 
