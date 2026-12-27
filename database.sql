@@ -35,7 +35,7 @@ CREATE TABLE IF NOT EXISTS watchlist (
 );
 
 -- Seed movies (upsert by id)
-INSERT INTO movies (id, title, genres, poster_url, description) VALUES
+INSERT INTO movies (id, title, genres, poster_url, description) OVERRIDING SYSTEM VALUE VALUES
 (1,'The Matrix','Action|Sci-Fi','https://vistula-team-project-73500.github.io/ml-recommendation-presentation/images/the-matrix.jpg','A hacker discovers reality is a simulation and joins a rebellion against its machine overlords.'),
 (2,'John Wick','Action|Thriller','https://vistula-team-project-73500.github.io/ml-recommendation-presentation/images/john-wick.jpg','A retired hitman returns to the underworld to avenge the killing of his dog, a final gift from his wife.'),
 (3,'Inception','Action|Sci-Fi|Thriller','https://vistula-team-project-73500.github.io/ml-recommendation-presentation/images/inception.jpg','A skilled thief enters people''s dreams to plant an idea, risking everything in layered subconscious heists.'),
