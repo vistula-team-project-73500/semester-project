@@ -60,24 +60,47 @@
   </div>
   <div class="grid">
     <section class="panel">
-      <div class="panel-header"><div class="icon">A</div><div><h3>Account</h3><p class="sub">Register or log in (stored in Supabase when configured, otherwise in-memory for demo).</p></div></div>
-      <div class="account-row">
-        <div class="control"><label for="authName">Name (for register)</label><input id="authName" placeholder="Your name" /></div>
-        <div class="control"><label for="authEmail">Email</label><input id="authEmail" type="email" placeholder="you@example.com" /></div>
-        <div class="control"><label for="authPassword">Password</label><input id="authPassword" type="password" placeholder="min 6 chars" /></div>
+      <div class="panel-header"><div class="icon">A</div><div><h3>Account</h3><p class="sub">Register or log in to save movies to your watchlist and get personal recommendations.</p></div></div>
+      <div id="accountLoggedOut">
+        <p class="account-status" style="margin-top:0">You are not logged in.</p>
+        <div style="display:flex;gap:10px;flex-wrap:wrap">
+          <button class="btn small" id="openRegisterBtn">Create account</button>
+          <button class="btn secondary small" id="openLoginBtn">Log in</button>
+        </div>
       </div>
-      <div style="display:flex;gap:10px;margin-top:12px;flex-wrap:wrap">
-        <button class="btn small" id="registerBtn">Register</button>
-        <button class="btn secondary small" id="loginBtn">Log in</button>
-        <button class="btn small" id="logoutBtn" style="background:#334e5a;color:#fff">Log out</button>
+      <div id="accountLoggedIn" style="display:none">
+        <div class="stat" style="margin-bottom:12px"><div class="label">Signed in as</div><div class="value" style="font-size:22px" id="accountName">-</div><div class="account-status" id="accountEmail"></div></div>
+        <div class="account-status" id="accountWatchlistCount"></div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px">
+          <button class="btn small" id="logoutBtn" style="background:#334e5a;color:#fff">Log out</button>
+        </div>
       </div>
-      <div id="authStatus" class="account-status">Not logged in.</div>
+      <div id="authStatus" class="account-status"></div>
     </section>
 
     <section class="panel">
       <div class="panel-header"><div class="icon">W</div><div><h3>My Watchlist</h3><p class="sub">Movies you saved/liked. Used for personalized recommendations.</p></div></div>
       <div id="watchlistResults" class="cards"></div>
     </section>
+  </div>
+
+  <!-- Auth modal -->
+  <div id="authModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:1000;padding:20px;align-items:center;justify-content:center">
+    <div style="max-width:520px;width:100%;background:#122f3d;border:1px solid rgba(255,255,255,.1);border-radius:20px;padding:24px;box-shadow:0 20px 50px rgba(0,0,0,.4)">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px">
+        <h3 id="authModalTitle" style="margin:0;font-size:24px">Create account</h3>
+        <button id="closeAuthModal" class="watch-btn" style="font-size:14px">Close</button>
+      </div>
+      <p class="account-status" id="authModalSub" style="margin-top:0">Create an account to save movies to your watchlist.</p>
+      <div class="control" id="authNameWrap" style="margin-bottom:12px"><label for="authName">Name</label><input id="authName" placeholder="Your name" /></div>
+      <div class="control" style="margin-bottom:12px"><label for="authEmail">Email</label><input id="authEmail" type="email" placeholder="you@example.com" /></div>
+      <div class="control" style="margin-bottom:14px"><label for="authPassword">Password</label><input id="authPassword" type="password" placeholder="min 6 chars" /></div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <button class="btn small" id="registerBtn">Create account</button>
+        <button class="btn secondary small" id="loginBtn">Log in</button>
+      </div>
+      <div id="authModalStatus" class="account-status" style="margin-top:12px"></div>
+    </div>
   </div>
 
   <div class="grid">

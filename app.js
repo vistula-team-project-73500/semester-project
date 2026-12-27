@@ -60,11 +60,34 @@ function authHeaders() {
   return authToken ? { 'Authorization': `Bearer ${authToken}`, 'Content-Type': 'application/json' } : { 'Content-Type': 'application/json' };
 }
 function saveWatchlistLocal() { localStorage.setItem('watchlist', JSON.stringify([...watchlistIds])); }
+function openAuthModal(mode='register') {
+  const m = document.getElementById('authModal');
+  if (!m) return;
+  m.style.display = 'flex';
+  document.getElementById('authModalTitle').textContent = mode === 'login' ? 'Log in' : 'Create account';
+  document.getElementById('authModalSub').textContent = mode === 'login' ? 'Log in to see your watchlist and personal recommendations.' : 'Create an account to save movies to your watchlist.';
+  document.getElementById('authNameWrap').style.display = mode === 'login' ? 'none' : 'block';
+  document.getElementById('registerBtn').style.display = mode === 'login' ? 'none' : 'inline-block';
+  document.getElementById('loginBtn').style.display = mode === 'login' ? 'inline-block' : 'none';
+  const ms = document.getElementById('authModalStatus'); if (ms) ms.textContent = '';
+}
+function closeAuthModal() { const m = document.getElementById('authModal'); if (m) m.style.display='none'; }
+function renderAuthState() {
+  const out = document.getElementById('accountLoggedOut');
+  const inn = document.getElementById('accountLoggedIn');
+  if (out) out.style.display = currentUser ? 'none' : 'block';
+  if (inn) inn.style.display = currentUser ? 'block' : 'none';
+  if (currentUser) {
+    const n = document.getElementById('accountName'); if (n) n.textContent = currentUser.name || 'User';
+    const e = document.getElementById('accountEmail'); if (e) e.textContent = currentUser.email || '';
+    const c = document.getElementById('accountWatchlistCount'); if (c) c.textContent = `Watchlist items: ${watchlistIds.size}`;
+  }
+  const s = document.getElementById('authStatus'); if (s) s.textContent = currentUser ? '' : '';
+}
 function setAuth(token, user) {
   authToken = token || ''; currentUser = user || null;
   if (authToken) localStorage.setItem('authToken', authToken); else localStorage.removeItem('authToken');
-  const s = document.getElementById('authStatus');
-  if (s) s.textContent = currentUser ? `Logged in as ${currentUser.name} (${currentUser.email})` : 'Not logged in.';
+  renderAuthState();
 }
 
 function posterUrl(movie) { return movie.poster_url || movie.poster || ''; }
@@ -76,7 +99,7 @@ function cardHtml(movie, reason, score) {
   const inW = watchlistIds.has(Number(movie.movie_id));
   return `
     <article class="movie-card">
-      <div class="poster-wrap"><img class="poster" src="${posterUrl(movie)}" alt="${movie.title} poster" loading="lazy"></div>
+      <div class="poster-wrap"><img class="poster" src="${posterUrl(movie)}" alt="${movie.title} poster" loading="lazy" onerror="this.onerror=null;this.src='https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?w=500&auto=format&fit=crop';"></div>
       <div class="movie-body">
         <h4 class="movie-title">${movie.title}</h4>
         <p class="movie-desc">${desc}</p>
@@ -264,11 +287,13 @@ async function loadWatchlist() {
       const data = await fetchJson('/api/watchlist', { headers: authHeaders() });
       watchlistIds = new Set((data.watchlist || []).map(Number)); saveWatchlistLocal();
       renderMovies(target, (data.items || []).map(m => ({...m, reason: 'Saved to your watchlist', score: m.score || 8.0})), 'Watchlist');
+      renderAuthState();
       return;
     } catch { /* fall back local */ }
   }
   const items = [...watchlistIds].map(id => moviesById[id]).filter(Boolean).map(m => ({...m, reason:'Saved locally (log in to sync)', score:8.0}));
   renderMovies(target, items, 'Watchlist');
+  renderAuthState();
 }
 
 async function loadPersonal() {
@@ -296,29 +321,31 @@ async function register() {
   const name = document.getElementById('authName').value.trim();
   const email = document.getElementById('authEmail').value.trim();
   const password = document.getElementById('authPassword').value;
-  const status = document.getElementById('authStatus');
+  const status = document.getElementById('authModalStatus');
   try {
     const data = await fetchJson('/api/auth/register', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({name,email,password}) });
     setAuth(data.token, data.user);
-    status.textContent = `Registered and logged in as ${data.user.name}.`;
+    status.textContent = `Welcome, ${data.user.name}! Account created.`;
+    closeAuthModal();
     await loadWatchlist(); await loadPersonal();
-  } catch (e) { status.textContent = 'Register failed. (API may be unavailable; use Render/Supabase deployment.)'; }
+  } catch (e) { status.textContent = 'Register failed. Check email/password or API availability.'; }
 }
 async function login() {
   const email = document.getElementById('authEmail').value.trim();
   const password = document.getElementById('authPassword').value;
-  const status = document.getElementById('authStatus');
+  const status = document.getElementById('authModalStatus');
   try {
     const data = await fetchJson('/api/auth/login', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({email,password}) });
     setAuth(data.token, data.user);
     status.textContent = `Logged in as ${data.user.name}.`;
+    closeAuthModal();
     await loadWatchlist(); await loadPersonal();
   } catch (e) { status.textContent = 'Login failed. Check credentials or API availability.'; }
 }
 async function logout() {
   setAuth('', null);
   watchlistIds = new Set(JSON.parse(localStorage.getItem('watchlist') || '[]'));
-  document.getElementById('authStatus').textContent = 'Logged out.';
+  renderAuthState();
   await loadWatchlist(); await loadPersonal();
 }
 
@@ -344,8 +371,13 @@ async function init() {
   document.getElementById('registerBtn').addEventListener('click', register);
   document.getElementById('loginBtn').addEventListener('click', login);
   document.getElementById('logoutBtn').addEventListener('click', logout);
+  const openReg=document.getElementById('openRegisterBtn'); if(openReg) openReg.addEventListener('click', ()=>openAuthModal('register'));
+  const openLog=document.getElementById('openLoginBtn'); if(openLog) openLog.addEventListener('click', ()=>openAuthModal('login'));
+  const closeM=document.getElementById('closeAuthModal'); if(closeM) closeM.addEventListener('click', closeAuthModal);
+  const modal=document.getElementById('authModal'); if(modal) modal.addEventListener('click', (e)=>{ if(e.target===modal) closeAuthModal(); });
   document.getElementById('contentMovie').addEventListener('change', async () => { await loadContent(); await updateFeatured(); });
   document.getElementById('userSelect').addEventListener('change', async () => { await loadCollaborative(); await updateFeatured(); });
+  renderAuthState();
   await loadContent();
   await loadCollaborative();
   await updateFeatured();
