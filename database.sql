@@ -1,7 +1,4 @@
-﻿-- Supabase schema for Movie Recommendation demo (Grade 5)
--- Run this in Supabase SQL Editor.
-
-CREATE TABLE IF NOT EXISTS movies (
+﻿CREATE TABLE IF NOT EXISTS movies (
   id BIGINT PRIMARY KEY,
   title TEXT NOT NULL,
   genres TEXT NOT NULL,
