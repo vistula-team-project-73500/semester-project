@@ -790,6 +790,9 @@ class RecommendationEngine:
             popularity_norm = rating_counts.get(mid, 0) / max_count
             novelty = 1.0 - (popularity_norm * 0.5)  # mild boost for niche
             base = (w_collab * c["collab"]) + (w_content * c["content"]) + (w_pop * c["pop"])
+            # If item came only from popularity, keep it as low-priority fallback
+            if c["collab"] == 0.0 and c["content"] == 0.0:
+                base *= 0.35
             final = base * (0.85 + 0.15 * novelty)
             score = round(max(1.0, min(10.0, final * 10)), 1)
 

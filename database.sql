@@ -51,8 +51,6 @@ INSERT INTO movies (id, title, genres, poster_url, description) OVERRIDING SYSTE
 (13,'Inside Out','Animation|Comedy|Family','images/inside-out.jpg','A girl whose emotions come to life must navigate a difficult move and learn that sadness has value.'),
 (14,'The Hangover','Comedy','images/the-hangover.jpg','Three friends retrace a wild bachelor party in Las Vegas to find the missing groom before the wedding.'),
 (15,'Superbad','Comedy','images/superbad.jpg','Two mismatched detectives team up to solve a case that becomes an unlikely friendship.'),
-(16,'Interstellar','Sci-Fi|Drama|Adventure','images/interstellar.jpg','A former pilot leads a mission through a wormhole to find a new home for humanity as Earth fades.'),
-(17,'The Godfather','Crime|Drama','images/the-godfather.jpg','The aging patriarch of an organized crime dynasty transfers control to his reluctant son.'),
 (18,'Pulp Fiction','Crime|Drama|Thriller','images/pulp-fiction.jpg','Interwoven crime stories in Los Angeles unfold with dark humor, violence, and unforgettable dialogue.'),
 (19,'Forrest Gump','Drama|Romance','images/forrest-gump.jpg','A kind-hearted man witnesses historic moments while pursuing his lifelong love, Jenny.'),
 (20,'The Shawshank Redemption','Drama','images/shawshank-redemption.jpg','A banker sentenced for a crime he didn''t commit forms a deep friendship and plans hope behind bars.'),

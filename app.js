@@ -14,8 +14,6 @@ const localMovies = {
   13:{movie_id:13,title:"Inside Out",genres:["Animation","Comedy","Family"],poster_url:"images/inside-out.jpg",description:"A girl’s emotions come to life as she navigates a difficult move."},
   14:{movie_id:14,title:"The Hangover",genres:["Comedy"],poster_url:"images/the-hangover.jpg",description:"Three friends retrace a wild bachelor party to find the missing groom."},
   15:{movie_id:15,title:"Superbad",genres:["Comedy"],poster_url:"images/superbad.jpg",description:"Two awkward high school friends try to make the most of a wild night before graduation."},
-  16:{movie_id:16,title:"Interstellar",genres:["Sci-Fi","Drama","Adventure"],poster_url:"images/interstellar.jpg",description:"A former pilot leads a mission through a wormhole to find a new home for humanity."},
-  17:{movie_id:17,title:"The Godfather",genres:["Crime","Drama"],poster_url:"images/the-godfather.jpg",description:"The aging patriarch of a crime dynasty transfers control to his reluctant son."},
   18:{movie_id:18,title:"Pulp Fiction",genres:["Crime","Drama","Thriller"],poster_url:"images/pulp-fiction.jpg",description:"Interwoven crime stories unfold with dark humor and unforgettable dialogue."},
   19:{movie_id:19,title:"Forrest Gump",genres:["Drama","Romance"],poster_url:"images/forrest-gump.jpg",description:"A kind-hearted man witnesses historic moments while pursuing his lifelong love."},
   20:{movie_id:20,title:"The Shawshank Redemption",genres:["Drama"],poster_url:"images/shawshank-redemption.jpg",description:"A banker sentenced for a crime he didn't commit forms a deep friendship and plans hope."},
