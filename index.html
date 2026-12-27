@@ -112,6 +112,21 @@
   </div>
 
   <div class="section-title" style="margin-top:30px">
+    <div><h2>AI Movie Assistant</h2><p>Tell it what you feel like watching and it will suggest movies.</p></div>
+  </div>
+  <div class="grid">
+    <section class="panel" style="grid-column:1/-1">
+      <div class="panel-header"><div class="icon">AI</div><div><h3>Ask for a recommendation</h3><p class="sub">Example: "I want something to laugh with" or "something romantic for tonight".</p></div></div>
+      <div style="display:grid;grid-template-columns:1fr auto;gap:12px;margin-bottom:14px">
+        <div class="control"><label for="assistantInput">Your message</label><input id="assistantInput" placeholder="I want something to laugh with..." /></div>
+        <div class="control" style="align-self:end"><button class="btn" id="assistantBtn">Ask assistant</button></div>
+      </div>
+      <div id="assistantReply" class="account-status" style="margin-bottom:14px"></div>
+      <div id="assistantResults" class="cards"></div>
+    </section>
+  </div>
+
+  <div class="section-title" style="margin-top:30px">
     <div><h2>Try the Recommender</h2><p>Content-based uses genres + title/description similarity. Collaborative uses rating behavior.</p></div>
   </div>
   <div class="grid">

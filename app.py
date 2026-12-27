@@ -300,6 +300,70 @@ def api_search():
 
 
 
+
+def _assistant_recommend(message, movies, limit=5):
+    msg = (message or "").lower()
+    rules = [
+        (["laugh", "funny", "comedy", "joke", "hilarious", "fun"], ["Comedy"]),
+        (["scary", "horror", "fear", "creepy"], ["Thriller", "Crime"]),
+        (["sad", "cry", "emotional", "drama"], ["Drama", "Romance"]),
+        (["romantic", "love", "date"], ["Romance", "Drama"]),
+        (["action", "fight", "exciting", "adrenaline"], ["Action", "Thriller"]),
+        (["family", "kids", "children", "cartoon", "animated", "animation"], ["Animation", "Family", "Adventure"]),
+        (["mind", "smart", "twist", "psychological", "mystery"], ["Thriller", "Sci-Fi", "Mystery", "Drama"]),
+        (["space", "sci-fi", "science fiction", "future"], ["Sci-Fi", "Adventure"]),
+        (["adventure", "journey"], ["Adventure", "Action"]),
+        (["classic", "crime", "mafia"], ["Crime", "Drama"]),
+        (["inspiring", "motivation", "feel good"], ["Drama", "Comedy", "Family"]),
+    ]
+    wanted = []
+    for keywords, genres in rules:
+        if any(k in msg for k in keywords):
+            for g in genres:
+                if g not in wanted:
+                    wanted.append(g)
+    stop = {"i","want","something","to","with","me","a","the","and","or","for","movie","film","watch","about","that","is","it","of","some","please","recommend"}
+    words = [w for w in ''.join(ch if ch.isalnum() or ch.isspace() else ' ' for ch in msg).split() if len(w) > 2 and w not in stop]
+    scored = []
+    for m in movies:
+        hay = f"{m.get('title','')} {' '.join(m.get('genres',[]))} {m.get('description','')}".lower()
+        score = 0
+        matched = []
+        for g in wanted:
+            if g.lower() in [x.lower() for x in m.get('genres',[])]:
+                score += 3
+                matched.append(g)
+        for w in words:
+            if w in hay:
+                score += 1
+        if score > 0:
+            scored.append((score, m, matched))
+    scored.sort(key=lambda x: (-x[0], x[1].get('title','').lower()))
+    picks = []
+    for score, m, matched in scored[:limit]:
+        reason = "Matches your mood: " + ", ".join(matched[:3]) if matched else "Matches what you described"
+        picks.append({**m, "score": min(10, 6 + score), "reason": reason})
+    if not picks:
+        picks = [{**m, "score": 7.0, "reason": "Popular pick you might enjoy"} for m in list(movies)[:limit]]
+    if wanted:
+        reply = f"Here’s what can suit you (based on: {', '.join(wanted[:3])}):"
+    elif words:
+        reply = "Here’s what can suit what you described:"
+    else:
+        reply = "Tell me what mood you’re in (funny, romantic, action, family, etc.) and I’ll suggest something. Here are a few picks:"
+    return reply, picks
+
+
+@app.post("/api/assistant")
+def api_assistant():
+    payload = request.get_json(silent=True) or {}
+    message = (payload.get("message") or "").strip()
+    if not message:
+        return jsonify({"error": "message is required"}), 400
+    movies = list(_get_movies().values())
+    reply, picks = _assistant_recommend(message, movies, limit=6)
+    return jsonify({"reply": reply, "recommendations": picks, "message": message})
+
 # --- Auth (accounts) ---
 @app.post("/api/auth/register")
 def api_register():

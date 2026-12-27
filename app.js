@@ -44,6 +44,7 @@ let ratings = [...localRatings];
 let watchlistIds = new Set();
 let authToken = localStorage.getItem('authToken') || '';
 let currentUser = null;
+const savedEmail = localStorage.getItem('savedEmail') || '';
 
 const movieSelect = document.getElementById('contentMovie');
 const userSelect = document.getElementById('userSelect');
@@ -71,6 +72,7 @@ function openAuthModal(mode='register') {
   document.getElementById('authNameWrap').style.display = mode === 'login' ? 'none' : 'block';
   document.getElementById('registerBtn').style.display = mode === 'login' ? 'none' : 'inline-block';
   document.getElementById('loginBtn').style.display = mode === 'login' ? 'inline-block' : 'none';
+  const emailInput = document.getElementById('authEmail'); if (emailInput && !emailInput.value) emailInput.value = localStorage.getItem('savedEmail') || '';
   const ms = document.getElementById('authModalStatus'); if (ms) ms.textContent = '';
 }
 function closeAuthModal() { const m = document.getElementById('authModal'); if (m) m.style.display='none'; }
@@ -334,6 +336,7 @@ async function register() {
   const status = document.getElementById('authModalStatus');
   try {
     const data = await fetchJson('/api/auth/register', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({name,email,password}) });
+    localStorage.setItem('savedEmail', data.user.email || email);
     setAuth(data.token, data.user);
     status.textContent = `Welcome, ${data.user.name}! Account created.`;
     closeAuthModal();
@@ -346,12 +349,45 @@ async function login() {
   const status = document.getElementById('authModalStatus');
   try {
     const data = await fetchJson('/api/auth/login', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({email,password}) });
+    localStorage.setItem('savedEmail', data.user.email || email);
     setAuth(data.token, data.user);
     status.textContent = `Logged in as ${data.user.name}.`;
     closeAuthModal();
     await loadWatchlist(); await loadPersonal();
   } catch (e) { status.textContent = 'Login failed. Check credentials or API availability.'; }
 }
+async function askAssistant() {
+  const input = document.getElementById('assistantInput');
+  const replyEl = document.getElementById('assistantReply');
+  const target = document.getElementById('assistantResults');
+  const message = (input?.value || '').trim();
+  if (!message) { if (replyEl) replyEl.textContent = 'Type what you feel like watching first.'; return; }
+  if (replyEl) replyEl.textContent = 'Thinking...';
+  try {
+    const data = await fetchJson('/api/assistant', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({message}) });
+    if (replyEl) replyEl.textContent = data.reply || 'Here are some picks:';
+    renderMovies(target, data.recommendations || [], 'AI assistant');
+  } catch (e) {
+    // local fallback
+    const msg = message.toLowerCase();
+    const rules = [
+      {keys:['laugh','funny','comedy','joke'], genres:['Comedy']},
+      {keys:['romantic','love','date'], genres:['Romance','Drama']},
+      {keys:['action','fight','exciting'], genres:['Action','Thriller']},
+      {keys:['family','kids','children','animated','cartoon'], genres:['Animation','Family']},
+      {keys:['scary','thriller','creepy'], genres:['Thriller','Crime']},
+      {keys:['space','sci-fi','future'], genres:['Sci-Fi']},
+      {keys:['sad','cry','emotional'], genres:['Drama']},
+    ];
+    let wanted = [];
+    for (const r of rules) if (r.keys.some(k=>msg.includes(k))) wanted.push(...r.genres);
+    const picks = Object.values(moviesById).filter(m => wanted.length ? m.genres.some(g=>wanted.includes(g)) : true)
+      .slice(0,6).map(m => ({...m, score:8.0, reason: wanted.length ? `Matches your mood: ${wanted.slice(0,2).join(', ')}` : 'Popular pick'}));
+    if (replyEl) replyEl.textContent = wanted.length ? `Here’s what can suit you (based on: ${wanted.slice(0,3).join(', ')}):` : "Here are a few picks:";
+    renderMovies(target, picks, 'AI assistant');
+  }
+}
+
 async function logout() {
   setAuth('', null);
   watchlistIds = new Set();
@@ -388,6 +424,8 @@ async function init() {
   const openLog=document.getElementById('openLoginBtn'); if(openLog) openLog.addEventListener('click', ()=>openAuthModal('login'));
   const closeM=document.getElementById('closeAuthModal'); if(closeM) closeM.addEventListener('click', closeAuthModal);
   const modal=document.getElementById('authModal'); if(modal) modal.addEventListener('click', (e)=>{ if(e.target===modal) closeAuthModal(); });
+  const aBtn=document.getElementById('assistantBtn'); if(aBtn) aBtn.addEventListener('click', askAssistant);
+  const aInput=document.getElementById('assistantInput'); if(aInput) aInput.addEventListener('keydown', (e)=>{ if(e.key==='Enter'){ e.preventDefault(); askAssistant(); } });
   document.getElementById('contentMovie').addEventListener('change', async () => { await loadContent(); await updateFeatured(); });
   document.getElementById('userSelect').addEventListener('change', async () => { await loadCollaborative(); await updateFeatured(); });
   renderAuthState();
