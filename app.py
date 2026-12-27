@@ -276,7 +276,7 @@ def api_recommend_content(movie_id):
     weights = presets.get(preset, presets["balanced"])
     effective_min_score = 2.5 if preset == "unusual" else min_score
 
-    recs = recommend_content_based(movie_id, movies, top_n=top_n, min_score=effective_min_score, weights=weights)
+    recs = recommend_content_based(movie_id, movies, top_n=top_n, min_score=effective_min_score, weights=weights, db=DB)
     return jsonify({
         "movie": movies[movie_id],
         "preset": preset,
@@ -322,8 +322,8 @@ def api_recommend_blend():
         "unusual": {"vibe": 0.35, "plot": 0.35, "genre": 0.10, "creator": 0.20},
     }
     weights = presets.get(preset, presets["balanced"])
-    recs_a = recommend_content_based(a, movies, top_n=30, min_score=0.0, weights=weights)
-    recs_b = recommend_content_based(b, movies, top_n=30, min_score=0.0, weights=weights)
+    recs_a = recommend_content_based(a, movies, top_n=30, min_score=0.0, weights=weights, db=DB)
+    recs_b = recommend_content_based(b, movies, top_n=30, min_score=0.0, weights=weights, db=DB)
     map_a = {r['movie_id']: r for r in recs_a}
     map_b = {r['movie_id']: r for r in recs_b}
     ids = set(map_a.keys()) | set(map_b.keys())
@@ -458,7 +458,31 @@ def api_tmdb_import():
 
         # update in-memory
         MOVIES[next_id] = movie
-        return jsonify({"status": "imported", "movie": movie})
+
+        # persist to Supabase if configured
+        db_saved = False
+        if DB._connected:
+            try:
+                DB._supabase.table("movies").upsert({
+                    "id": movie["movie_id"],
+                    "title": movie["title"],
+                    "genres": "|".join(movie.get("genres", [])),
+                    "poster_url": movie.get("poster_url", ""),
+                    "description": movie.get("description", "")
+                }).execute()
+                db_saved = True
+            except Exception as e:
+                print(f"[warn] TMDB import DB save failed: {e}")
+            # optional profile table (if exists)
+            try:
+                DB._supabase.table("movie_profiles").upsert({
+                    "movie_id": movie["movie_id"],
+                    "profile_json": json.dumps(profile, ensure_ascii=False)
+                }).execute()
+            except Exception:
+                pass
+
+        return jsonify({"status": "imported", "movie": movie, "saved_to_db": db_saved})
     except Exception as e:
         return jsonify({"error": str(e)}), 500
 

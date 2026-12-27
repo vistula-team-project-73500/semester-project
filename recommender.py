@@ -561,6 +561,20 @@ class RecommendationEngine:
         self.genre_vectors = {}
         self.title_vectors = {}
         self.profiles = load_movie_profiles()
+        # merge profiles from DB if available
+        if self.db and getattr(self.db, "_connected", False):
+            try:
+                res = self.db._supabase.table("movie_profiles").select("*").execute()
+                for row in (res.data or []):
+                    mid = int(row.get("movie_id"))
+                    pj = row.get("profile_json")
+                    if pj:
+                        if isinstance(pj, str):
+                            pj = json.loads(pj)
+                        if isinstance(pj, dict):
+                            self.profiles[mid] = pj
+            except Exception:
+                pass
         self._precompute_vectors()
     
     def _precompute_vectors(self):
@@ -1087,9 +1101,9 @@ def get_all_users(ratings):
     return sorted({r["user_id"] for r in ratings})
 
 
-def recommend_content_based(movie_id, movies, top_n=5, min_score=4.0, weights=None):
+def recommend_content_based(movie_id, movies, top_n=5, min_score=4.0, weights=None, db=None):
     """Compatibility wrapper using RecommendationEngine."""
-    engine = RecommendationEngine(movies, [])
+    engine = RecommendationEngine(movies, [], db_manager=db)
     return engine.recommend_content_based(int(movie_id), top_n=top_n, min_score=min_score, weights=weights)
 
 

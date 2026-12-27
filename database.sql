@@ -106,6 +106,21 @@ CREATE POLICY "public read watchlist" ON watchlist FOR SELECT TO anon USING (tru
 CREATE POLICY "public insert watchlist" ON watchlist FOR INSERT TO anon WITH CHECK (true);
 CREATE POLICY "public delete watchlist" ON watchlist FOR DELETE TO anon USING (true);
 
+-- Movie profiles (optional, for TMDB imports / enriched metadata)
+CREATE TABLE IF NOT EXISTS movie_profiles (
+  movie_id BIGINT PRIMARY KEY REFERENCES movies(id) ON DELETE CASCADE,
+  profile_json TEXT,
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+GRANT SELECT, INSERT, UPDATE ON TABLE movie_profiles TO anon;
+ALTER TABLE movie_profiles ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "public read movie_profiles" ON movie_profiles;
+DROP POLICY IF EXISTS "public insert movie_profiles" ON movie_profiles;
+DROP POLICY IF EXISTS "public update movie_profiles" ON movie_profiles;
+CREATE POLICY "public read movie_profiles" ON movie_profiles FOR SELECT TO anon USING (true);
+CREATE POLICY "public insert movie_profiles" ON movie_profiles FOR INSERT TO anon WITH CHECK (true);
+CREATE POLICY "public update movie_profiles" ON movie_profiles FOR UPDATE TO anon USING (true);
+
 -- Favorites table (kept for compatibility)
 CREATE TABLE IF NOT EXISTS favorites (
   id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
