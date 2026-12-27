@@ -163,7 +163,7 @@ def index():
     if index_path.exists():
         return send_from_directory(BASE_DIR, "index.html")
     return jsonify({
-        "message": "Movie Recommendation API (Grade 5)",
+        "message": "Movie Recommendation API",
         "docs": "/api/health",
         "endpoints": [
             "/api/movies",
@@ -181,7 +181,7 @@ def index():
 def health():
     return jsonify({
         "status": "ok",
-        "service": "semester-project-grade5-movie-recommender",
+        "service": "movie-recommendation-api",
         "database": "supabase" if DB._connected else "csv-fallback",
         "supabase_configured": bool(CONFIG.get("supabaseUrl") and CONFIG.get("supabaseKey")),
         "supabase_error": DB._last_error,
@@ -468,7 +468,7 @@ def api_recommend_personal():
         "recommendations": popular[:10]
     })
 
-# --- Supabase-backed favorites (grade 5 / SQL demo) ---
+# --- Supabase-backed favorites ---
 @app.get("/api/favorites/<int:user_id>")
 def api_get_favorites(user_id):
     if not DB._connected:

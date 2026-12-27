@@ -1,4 +1,4 @@
-"""Grade 5 Recommendation System Tests
+"""Recommendation System Tests
 
 Comprehensive tests for the enhanced recommendation system.
 Tests cover: content-based, collaborative, hybrid, search, favorites,
@@ -450,7 +450,7 @@ def run_all_tests():
     print("=" * 60)
 
     if failed == 0:
-        print("🎉 ALL TESTS PASSED - Grade 5 eligible!")
+        print("🎉 ALL TESTS PASSED ")
     else:
         print(f"⚠️ {failed} test(s) failed - see errors above")
 

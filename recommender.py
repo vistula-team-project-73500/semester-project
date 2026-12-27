@@ -38,7 +38,7 @@ def _get_data_path(filename):
 class DatabaseManager:
     """Database manager for PostgreSQL/Supabase integration.
     
-    Grade 5 Requirement: Practical SQL operations,
+    Note: Practical SQL operations,
     persistent data storage, reproducible deployment.
     """
     
@@ -186,7 +186,7 @@ class DatabaseManager:
 class AIAssistant:
     """AI integration using free tier APIs.
     
-    Grade 5 Requirement: Meaningful AI integration,
+    Note: Meaningful AI integration,
     validation of model outputs, representative success/failure cases.
     """
     
@@ -259,7 +259,7 @@ def movie_genre_vector(movie):
 def movie_title_tfidf(movies_dataset):
     """Create TF-IDF vectors from movie titles/descriptions.
     
-    Grade 5 Enhancement: Recommend based on description not only genre.
+    Enhancement: Recommend based on description not only genre.
     Uses TF-IDF to identify important words in movie descriptions."""
     if not SKLEARN_AVAILABLE:
         return _simple_title_vector(movies_dataset)
@@ -322,7 +322,7 @@ def compute_cosine_similarity(vec_a, vec_b):
 def recommend_content_based_v2(movie_id, movies, top_n=10, min_score=3.0, use_ai=False):
     """Advanced content-based recommendation with AI enhancement.
     
-    Grade 5: Recommend based on description (genres + title keywords + AI summary).
+    Note: Recommend based on description (genres + title keywords + AI summary).
     """
     if movie_id not in movies:
         raise ValueError(f"Movie ID {movie_id} not found")
@@ -419,7 +419,7 @@ def _simple_title_based_similarity(target, movies_dataset):
 class UserManager:
     """User management with authentication.
     
-    Grade 5: User accounts, persistent preferences, favorites.
+    Note: User accounts, persistent preferences, favorites.
     """
     
     def __init__(self, db_manager=None):
@@ -519,13 +519,13 @@ class UserManager:
 
 
 # ==========================================
-# RECOMMENDATION ENGINE (Grade 5 Version)
+# RECOMMENDATION ENGINE ( Version)
 # ==========================================
 
 class RecommendationEngine:
     """Advanced recommendation engine with multiple methods.
     
-    Grade 5 Features:
+    Features:
     - Content-based (genres + title TF-IDF)
     - Collaborative filtering (user-user similarity)
     - Hybrid approach (combined)
@@ -848,7 +848,7 @@ class RecommendationEngine:
     def search_movies(self, query):
         """Search movies by title or genre.
         
-        Grade 5: Search functionality for better UX."""
+        Note: Search functionality for better UX."""
         query_lower = query.lower()
         results = []
         
@@ -876,13 +876,13 @@ class RecommendationEngine:
 
 
 # ==========================================
-# UTILITY FUNCTIONS (Grade 5)
+# UTILITY FUNCTIONS ()
 # ==========================================
 
 def evalute_recommendation_system(movies, ratings, user_id=1):
     """Comprehensive evaluation of the recommendation system.
     
-    Grade 5: Demonstrable metrics, success/failure cases, repeatable tests.
+    Note: Demonstrable metrics, success/failure cases, repeatable tests.
     """
     engine = RecommendationEngine(movies, ratings, db_manager=None, ai_assistant=AIAssistant())
     
@@ -999,7 +999,7 @@ def recommend_hybrid(user_id, movies, ratings, top_n=5):
 def initialize_system(supabase_url=None, supabase_key=None):
     """Initialize the full recommendation system.
     
-    Grade 5: Full initialization with SQL connection optional.
+    Note: Full initialization with SQL connection optional.
     """
     db = DatabaseManager(supabase_url, supabase_key)
     db.connect()
@@ -1024,13 +1024,13 @@ def initialize_system(supabase_url=None, supabase_key=None):
 # ==========================================
 
 def demo_grade5_system():
-    """Demo the Grade 5 recommendation system.
+    """Demo the  recommendation system.
     
     Shows all features: content-based, collaborative, hybrid,
     search, favorites, and evaluation.
     """
     print("=" * 60)
-    print("GRADE 5 MOVIE RECOMMENDATION SYSTEM DEMO")
+    print("MOVIE RECOMMENDATION SYSTEM DEMO")
     print("=" * 60)
     
     # Initialize
