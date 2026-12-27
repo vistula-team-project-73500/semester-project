@@ -338,64 +338,6 @@ async function init() {
   updateFeatured();
   loadContent();
   loadCollaborative();
-  loadIntegrationProducts();
-}
-
-async function loadIntegrationProducts() {
-  const localEl = document.getElementById('localProducts');
-  const extEl = document.getElementById('externalProducts');
-  const extStatus = document.getElementById('externalProductsStatus');
-  if (!localEl || !extEl) return;
-
-  // Our products (local API)
-  try {
-    const res = await fetch('/api/products');
-    if (!res.ok) throw new Error('Local products API unavailable');
-    const items = await res.json();
-    const list = Array.isArray(items) ? items : (items.products || []);
-    localEl.innerHTML = list.slice(0, 12).map(p => 
-      <article class="movie-card">
-        <div class="movie-body" style="padding:14px">
-          <div class="reason" style="margin-bottom:8px"><span class="score">Local API / DB</span></div>
-          <h4 class="movie-title"></h4>
-          <div class="movie-genres"></div>
-          <div class="movie-meta">
-            <span class="score">{p.price ?? '-'}</span>
-            <span class="reason"></span>
-          </div>
-        </div>
-      </article>).join('') || '<div class="reason">No local products found.</div>';
-  } catch (e) {
-    localEl.innerHTML = <div class="reason">Local products unavailable: </div>;
-  }
-
-  // External partner products (fetched by our backend)
-  try {
-    extStatus.textContent = 'Loading partner products from backend...';
-    const res = await fetch('/api/external/products');
-    const data = await res.json();
-    if (data.error) {
-      extStatus.textContent = Partner API issue: . Local functionality still works.;
-    } else {
-      extStatus.textContent = Source:  ( items);
-    }
-    const list = data.products || [];
-    extEl.innerHTML = list.map(p => 
-      <article class="movie-card">
-        <div class="movie-body" style="padding:14px">
-          <div class="reason" style="margin-bottom:8px"><span class="score" style="background:rgba(45,212,191,.14);color:#bff7ee">External Partner API</span></div>
-          <h4 class="movie-title"></h4>
-          <div class="movie-genres"></div>
-          <div class="movie-meta">
-            <span class="score">{p.price ?? '-'}</span>
-            <span class="reason"></span>
-          </div>
-        </div>
-      </article>).join('') || '<div class="reason">No external products returned (partner may have none yet). Integration endpoint works.</div>';
-  } catch (e) {
-    extStatus.textContent = Partner API unavailable: . Local functionality still works.;
-    extEl.innerHTML = '<div class="reason">External products could not be loaded. Local features remain available.</div>';
-  }
 }
 
 init();
