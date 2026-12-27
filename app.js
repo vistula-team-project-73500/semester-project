@@ -1,10 +1,12 @@
 let movies = [];
 let moviesById = {};
 let selectedMovieId = null;
+let selectedTmdbId = null;
 let contentPreset = 'balanced';
 let watchlistIds = new Set();
 let authToken = localStorage.getItem('authToken') || '';
 let currentUser = null;
+let tmdbMode = false;
 
 const searchInput = document.getElementById('movieSearch');
 const suggestions = document.getElementById('suggestions');
@@ -86,12 +88,19 @@ function bindWatchButtons(scope=document) {
       const adding = !watchlistIds.has(id);
       if (!authToken) { openAuthModal('login'); return; }
       try {
-        const res = await fetchJson(adding ? '/api/watchlist' : `/api/watchlist/${id}`, {
+        let localId = id;
+        if (tmdbMode && adding) {
+          // ensure movie exists locally for watchlist storage
+          const imp = await fetchJson('/api/tmdb/import', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({tmdb_id: id}) });
+          localId = (imp.movie && imp.movie.movie_id) ? imp.movie.movie_id : id;
+        }
+        const res = await fetchJson(adding ? '/api/watchlist' : `/api/watchlist/${localId}`, {
           method: adding ? 'POST' : 'DELETE',
           headers: authHeaders(),
-          body: adding ? JSON.stringify({ movie_id: id }) : undefined
+          body: adding ? JSON.stringify({ movie_id: localId }) : undefined
         });
         watchlistIds = new Set((res.watchlist || []).map(Number));
+        if (tmdbMode) watchlistIds.add(id);
       } catch (e) {
         console.warn(e);
       }
@@ -180,8 +189,16 @@ async function restoreSession() {
 }
 
 async function loadMovies() {
-  try { const data = await fetchJson('/api/movies'); movies = data.movies || []; } catch { movies = []; }
-  moviesById = {}; movies.forEach(m => moviesById[m.movie_id] = m);
+  try {
+    const health = await fetchJson('/api/health').catch(()=>null);
+    tmdbMode = !!(health && health.tmdb_configured);
+  } catch { tmdbMode = false; }
+  if (tmdbMode) {
+    try { const data = await fetchJson('/api/tmdb/popular'); movies = data.results || []; } catch { movies = []; }
+  } else {
+    try { const data = await fetchJson('/api/movies'); movies = data.movies || []; } catch { movies = []; }
+  }
+  moviesById = {}; movies.forEach(m => { moviesById[m.movie_id] = m; if(m.tmdb_id) moviesById[m.tmdb_id]=m; });
   renderCatalog(); populateBlendSelects();
 }
 function renderCatalog() {
@@ -204,10 +221,20 @@ function showSuggestions(list) {
       <div><strong>${esc(m.title)}</strong></div><small>${esc((m.genres||[]).join(', '))}</small>
     </div>`).join('');
   suggestions.style.display='block';
-  suggestions.querySelectorAll('.suggestion').forEach(el => el.addEventListener('click', () => selectMovie(Number(el.getAttribute('data-id')))));
+  suggestions.querySelectorAll('.suggestion').forEach(el => el.addEventListener('click', () => {
+    const id = Number(el.getAttribute('data-id'));
+    const m = list.find(x => (x.tmdb_id||x.movie_id) === id);
+    selectMovie(id, m);
+  }));
 }
-function filterMovies(query) {
+async function filterMovies(query) {
   const q = query.trim().toLowerCase(); if (!q) return [];
+  if (tmdbMode) {
+    try {
+      const data = await fetchJson(`/api/tmdb/search?q=${encodeURIComponent(query)}`);
+      return data.results || [];
+    } catch { return []; }
+  }
   return movies.filter(m => `${m.title} ${(m.genres||[]).join(' ')} ${m.description||''}`.toLowerCase().includes(q))
     .sort((a,b)=>{ const at=a.title.toLowerCase().startsWith(q)?0:1; const bt=b.title.toLowerCase().startsWith(q)?0:1; return at-bt || a.title.localeCompare(b.title); });
 }
@@ -229,23 +256,34 @@ function renderSelectedMovie(movie) {
 async function loadRecommendations() {
   if (!selectedMovieId) return;
   try {
-    const data = await fetchJson(`/api/recommend/content/${selectedMovieId}?top_n=10&preset=${encodeURIComponent(contentPreset)}`);
+    const url = tmdbMode
+      ? `/api/tmdb/recommend/${selectedMovieId}?top_n=10&preset=${encodeURIComponent(contentPreset)}`
+      : `/api/recommend/content/${selectedMovieId}?top_n=10&preset=${encodeURIComponent(contentPreset)}`;
+    const data = await fetchJson(url);
     renderCards(recsEl, data.recommendations || []);
   } catch (e) { recsEl.innerHTML = '<div class="muted">Could not load recommendations.</div>'; }
 }
-function selectMovie(movieId) {
-  const movie = moviesById[movieId]; if (!movie) return;
-  selectedMovieId = movieId;
+async function selectMovie(movieId, movieObj=null) {
+  let movie = movieObj || moviesById[movieId];
+  if (tmdbMode) {
+    selectedTmdbId = movieId;
+    selectedMovieId = movieId;
+    try { const data = await fetchJson(`/api/tmdb/movie/${movieId}`); movie = data.movie || movie; } catch {}
+  } else {
+    selectedMovieId = movieId;
+  }
+  if (!movie) return;
+  moviesById[movieId] = movie;
   searchInput.value = movie.title;
   suggestions.style.display = 'none';
   renderSelectedMovie(movie);
-  blendA.value = String(movieId);
+  if (!tmdbMode && blendA.querySelector(`option[value="${movieId}"]`)) blendA.value = String(movieId);
   loadRecommendations();
 }
 async function handleSearch() {
   const q = searchInput.value.trim(); if (!q) return;
-  const matches = filterMovies(q);
-  if (matches.length) selectMovie(matches[0].movie_id);
+  const matches = await filterMovies(q);
+  if (matches.length) selectMovie(matches[0].tmdb_id || matches[0].movie_id, matches[0]);
   else recsEl.innerHTML = '<div class="muted">No movie found. Try another title.</div>';
 }
 async function blendMovies() {
@@ -254,14 +292,17 @@ async function blendMovies() {
   if (a === b) { blendResults.innerHTML = '<div class="muted">Pick two different movies.</div>'; return; }
   blendResults.innerHTML = '<div class="muted">Blending...</div>';
   try {
-    const data = await fetchJson(`/api/recommend/blend?movie_a=${a}&movie_b=${b}&top_n=10&preset=${encodeURIComponent(contentPreset)}`);
+    const url = tmdbMode
+      ? `/api/tmdb/blend?movie_a=${a}&movie_b=${b}&top_n=10&preset=${encodeURIComponent(contentPreset)}`
+      : `/api/recommend/blend?movie_a=${a}&movie_b=${b}&top_n=10&preset=${encodeURIComponent(contentPreset)}`;
+    const data = await fetchJson(url);
     renderCards(blendResults, data.recommendations || []);
   } catch (e) { blendResults.innerHTML = '<div class="muted">Could not load blend recommendations.</div>'; }
 }
 
 function wire() {
-  searchInput.addEventListener('input', () => showSuggestions(filterMovies(searchInput.value)));
-  searchInput.addEventListener('focus', () => showSuggestions(filterMovies(searchInput.value)));
+  searchInput.addEventListener('input', async () => showSuggestions(await filterMovies(searchInput.value)));
+  searchInput.addEventListener('focus', async () => showSuggestions(await filterMovies(searchInput.value)));
   document.addEventListener('click', (e) => { if (!e.target.closest('.search-wrap')) suggestions.style.display='none'; });
   searchInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); handleSearch(); } });
   document.getElementById('searchBtn').addEventListener('click', handleSearch);

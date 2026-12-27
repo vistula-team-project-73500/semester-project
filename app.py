@@ -254,6 +254,124 @@ def api_users():
     return jsonify({"users": get_all_users(ratings), "total": len(get_all_users(ratings))})
 
 
+
+@app.get("/api/tmdb/popular")
+def api_tmdb_popular():
+    if not TMDB_API_KEY:
+        return jsonify({"results": [], "error": "TMDB_API_KEY is not configured on the server."}), 400
+    try:
+        data = _tmdb_get("/movie/popular", {"page": 1})
+        results = [_tmdb_card(m) for m in (data.get("results") or [])[:20]]
+        return jsonify({"results": results})
+    except Exception as e:
+        return jsonify({"results": [], "error": str(e)}), 500
+
+
+@app.get("/api/tmdb/movie/<int:tmdb_id>")
+def api_tmdb_movie(tmdb_id):
+    if not TMDB_API_KEY:
+        return jsonify({"error": "TMDB_API_KEY is not configured on the server."}), 400
+    try:
+        _, card = _tmdb_movie_full(tmdb_id)
+        return jsonify({"movie": card})
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+
+@app.get("/api/tmdb/recommend/<int:tmdb_id>")
+def api_tmdb_recommend(tmdb_id):
+    if not TMDB_API_KEY:
+        return jsonify({"error": "TMDB_API_KEY is not configured on the server."}), 400
+    preset = (request.args.get("preset") or "balanced").strip().lower()
+    top_n = max(1, min(request.args.get("top_n", default=10, type=int), 20))
+    try:
+        details, seed = _tmdb_movie_full(tmdb_id)
+        # gather candidates from TMDB recommendations + similar
+        candidates = []
+        for src in [details.get("recommendations", {}).get("results", []), details.get("similar", {}).get("results", [])]:
+            for m in src:
+                if m.get("id") and m.get("id") != tmdb_id:
+                    candidates.append(m)
+        # de-dup
+        seen = set()
+        uniq = []
+        for m in candidates:
+            if m["id"] in seen: continue
+            seen.add(m["id"]); uniq.append(m)
+
+        seed_genres = set(seed.get("genres", []))
+        seed_kw = set([k.lower() for k in seed.get("keywords", [])])
+        seed_title_words = set([w for w in ''.join(ch if ch.isalnum() else ' ' for ch in (seed.get("title") or "").lower()).split() if len(w) > 2])
+
+        scored = []
+        for m in uniq:
+            card = _tmdb_card(m)
+            # need genre names from genre_ids? TMDB list gives genre_ids; skip detail fetch for speed
+            genre_ids = m.get("genre_ids") or []
+            # lightweight scoring using overview + title + popularity + vote
+            title_words = set([w for w in ''.join(ch if ch.isalnum() else ' ' for ch in (card.get("title") or "").lower()).split() if len(w) > 2])
+            overview_words = set([w for w in ''.join(ch if ch.isalnum() else ' ' for ch in (card.get("description") or "").lower()).split() if len(w) > 3])
+            text_score = len(seed_title_words & title_words) * 0.1 + len(seed_kw & overview_words) * 0.15
+            pop = float(m.get("vote_average") or 0) / 10.0
+            base = 0.55 + text_score + (0.15 * pop)
+            # preset nudges
+            if preset == "plot":
+                base += len(seed_kw & overview_words) * 0.1
+            elif preset == "vibe":
+                base += 0.05
+            card["score"] = round(max(1.0, min(10.0, 4.5 + base * 4.5)), 1)
+            card["reason"] = "Similar TMDB recommendation"
+            if seed_genres:
+                card["reason"] = f"Similar to {seed.get('title')}"
+            scored.append(card)
+        scored.sort(key=lambda x: (-x.get("score",0), -(float(x.get("year") or 0))))
+        return jsonify({"movie": seed, "preset": preset, "recommendations": scored[:top_n], "source": "tmdb"})
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+
+@app.get("/api/tmdb/blend")
+def api_tmdb_blend():
+    if not TMDB_API_KEY:
+        return jsonify({"error": "TMDB_API_KEY is not configured on the server."}), 400
+    a = request.args.get("movie_a", type=int)
+    b = request.args.get("movie_b", type=int)
+    top_n = max(1, min(request.args.get("top_n", default=10, type=int), 20))
+    if not a or not b:
+        return jsonify({"error": "movie_a and movie_b are required"}), 400
+    try:
+        details_a, seed_a = _tmdb_movie_full(a)
+        details_b, seed_b = _tmdb_movie_full(b)
+        def collect(details):
+            out = {}
+            for src in [details.get("recommendations", {}).get("results", []), details.get("similar", {}).get("results", [])]:
+                for m in src:
+                    if m.get("id"): out[m["id"]] = m
+            return out
+        ca, cb = collect(details_a), collect(details_b)
+        ids = set(ca.keys()) | set(cb.keys())
+        blended = []
+        for mid in ids:
+            if mid == a or mid == b: continue
+            ma = ca.get(mid); mb = cb.get(mid)
+            score_a = float((ma or {}).get("vote_average") or 0) / 10.0
+            score_b = float((mb or {}).get("vote_average") or 0) / 10.0
+            presence = (1.0 if ma else 0.0) + (1.0 if mb else 0.0)
+            blend = 4.5 + (2.0 * score_a) + (2.0 * score_b) + (1.5 * (min(presence,2)/2)) + (1.5 if ma and mb else 0)
+            card = _tmdb_card(ma or mb)
+            card["score"] = round(min(10.0, blend), 1)
+            if ma and mb:
+                card["reason"] = f"Matches both '{seed_a['title']}' and '{seed_b['title']}'"
+            elif ma:
+                card["reason"] = f"Closer to '{seed_a['title']}' (blend pick)"
+            else:
+                card["reason"] = f"Closer to '{seed_b['title']}' (blend pick)"
+            blended.append(card)
+        blended.sort(key=lambda x: (-x.get("score",0), -(float(x.get("year") or 0))))
+        return jsonify({"movie_a": seed_a, "movie_b": seed_b, "recommendations": blended[:top_n], "source": "tmdb"})
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
 @app.get("/api/recommend/content/<int:movie_id>")
 def api_recommend_content(movie_id):
     movies = _get_movies()
@@ -387,6 +505,32 @@ def api_stats():
     })
 
 
+
+
+def _tmdb_card(m):
+    return {
+        "tmdb_id": m.get("id"),
+        "movie_id": m.get("id"),  # use tmdb id in TMDB mode
+        "title": m.get("title") or m.get("name") or "Untitled",
+        "genres": [g.get("name") for g in m.get("genres", [])] if isinstance(m.get("genres"), list) and m.get("genres") and isinstance(m.get("genres")[0], dict) else (m.get("genre_names") or []),
+        "poster_url": (TMDB_IMG + m["poster_path"]) if m.get("poster_path") else "",
+        "description": (m.get("overview") or "")[:300],
+        "year": (m.get("release_date") or "")[:4],
+    }
+
+def _tmdb_movie_full(tmdb_id):
+    d = _tmdb_get(f"/movie/{int(tmdb_id)}", {"append_to_response":"credits,keywords,recommendations,similar"})
+    genres = [g.get("name") for g in d.get("genres", []) if g.get("name")]
+    credits = d.get("credits", {}) or {}
+    director = ", ".join([c.get("name") for c in credits.get("crew", []) if c.get("job") == "Director" and c.get("name")][:2])
+    cast = ", ".join([c.get("name") for c in credits.get("cast", []) if c.get("name")][:4])
+    keywords = [k.get("name") for k in ((d.get("keywords") or {}).get("keywords") or []) if k.get("name")][:10]
+    card = _tmdb_card(d)
+    card["genres"] = genres[:4]
+    card["director"] = director
+    card["cast"] = cast
+    card["keywords"] = keywords
+    return d, card
 
 @app.get("/api/tmdb/search")
 def api_tmdb_search():
