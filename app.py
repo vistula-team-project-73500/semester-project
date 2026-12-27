@@ -110,6 +110,8 @@ def health():
         "status": "ok",
         "service": "semester-project-grade5-movie-recommender",
         "database": "supabase" if DB._connected else "csv-fallback",
+        "supabase_configured": bool(CONFIG.get("supabaseUrl") and CONFIG.get("supabaseKey")),
+        "supabase_error": DB._last_error,
         "movies_loaded": len(_get_movies()),
         "ratings_loaded": len(_get_ratings()),
     })

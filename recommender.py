@@ -47,6 +47,7 @@ class DatabaseManager:
         self.supabase_key = supabase_key
         self._supabase = None
         self._connected = False
+        self._last_error = None
     
     def connect(self):
         """Connect to Supabase database."""
@@ -54,13 +55,26 @@ class DatabaseManager:
             if self.supabase_url and self.supabase_key:
                 from supabase import create_client, Client
                 self._supabase = create_client(self.supabase_url, self.supabase_key)
-                self._connected = True
-                print("✅ Connected to Supabase database")
-                return True
+                # Verify connection with a lightweight query (detect bad key / missing tables)
+                try:
+                    self._supabase.table("movies").select("id").limit(1).execute()
+                    self._connected = True
+                    self._last_error = None
+                    print("[ok] Connected to Supabase database")
+                    return True
+                except Exception as e:
+                    self._last_error = str(e)
+                    # Common case: new publishable key format not supported by supabase-py version,
+                    # or tables not created yet. Keep client but mark as not fully connected.
+                    print(f"[warn] Supabase reachable but query failed: {e}")
+                    self._connected = False
+                    return False
         except ImportError:
-            print("⚠️ supabase not installed, using fallback memory storage")
+            self._last_error = "supabase package not installed"
+            print("[warn] supabase not installed, using fallback memory storage")
         except Exception as e:
-            print(f"⚠️ Supabase connection failed: {e}, using fallback storage")
+            self._last_error = str(e)
+            print(f"[warn] Supabase connection failed: {e}, using fallback storage")
         self._connected = False
         return False
     
@@ -68,7 +82,7 @@ class DatabaseManager:
         """Save a movie to the database using SQL INSERT."""
         if not self._connected:
             # Fallback: save to memory
-            print("📝 Using memory storage (not connected to DB)")
+            print("[info] Using memory storage (not connected to DB)")
             return {"id": hashlib.md5(title.encode()).hexdigest()[:8], "status": "fallback"}
         
         try:
@@ -80,7 +94,7 @@ class DatabaseManager:
             }).execute()
             return result.model_dump() if hasattr(result, 'model_dump') else result
         except Exception as e:
-            print(f"⚠️ DB insert failed: {e}, using fallback")
+            print(f"[warn] DB insert failed: {e}, using fallback")
             return {"id": hashlib.md5(title.encode()).hexdigest()[:8], "status": "fallback"}
     
     def get_all_movies(self):
@@ -95,7 +109,7 @@ class DatabaseManager:
                 return result.data
             return self._fallback_movies()
         except Exception as e:
-            print(f"⚠️ DB query failed: {e}")
+            print(f"[warn] DB query failed: {e}")
             return self._fallback_movies()
     
     def get_movie_by_id(self, movie_id):
@@ -110,7 +124,7 @@ class DatabaseManager:
                 return result.data[0]
             return None
         except Exception as e:
-            print(f"⚠️ DB query by ID failed: {e}")
+            print(f"[warn] DB query by ID failed: {e}")
             return None
     
     def update_movie(self, movie_id, title, genres, poster_url=None):
@@ -127,7 +141,7 @@ class DatabaseManager:
             }).eq("id", movie_id).execute()
             return True
         except Exception as e:
-            print(f"⚠️ DB update failed: {e}")
+            print(f"[warn] DB update failed: {e}")
             return False
     
     def delete_movie(self, movie_id):
@@ -140,7 +154,7 @@ class DatabaseManager:
             self._supabase.table("movies").delete().eq("id", movie_id).execute()
             return True
         except Exception as e:
-            print(f"⚠️ DB delete failed: {e}")
+            print(f"[warn] DB delete failed: {e}")
             return False
     
     def _fallback_movies(self):
@@ -149,7 +163,7 @@ class DatabaseManager:
         from pathlib import Path
         movies = []
         try:
-            csv_path = Path(__file__).resolve().parent.parent / "data" / "movies.csv"
+            csv_path = _get_data_path("movies.csv")
             with open(csv_path, newline="", encoding="utf-8") as f:
                 for row in csv.DictReader(f):
                     movies.append({
