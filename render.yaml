@@ -14,3 +14,5 @@ services:
         sync: false
       - key: FLASK_DEBUG
         value: "0"
+      - key: PARTNER_API_BASE
+        value: "https://cross-application-rest-api-integration.onrender.com"

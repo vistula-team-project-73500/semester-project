@@ -4,6 +4,8 @@ from pathlib import Path
 
 from flask import Flask, jsonify, request, send_from_directory
 from flask_cors import CORS
+import urllib.request
+import urllib.error
 
 from recommender import (
     load_movies,
@@ -15,6 +17,8 @@ from recommender import (
     DatabaseManager,
     AIAssistant,
 )
+
+PARTNER_API_BASE = os.environ.get("PARTNER_API_BASE", "https://cross-application-rest-api-integration.onrender.com").rstrip("/")
 
 app = Flask(__name__, static_folder=".", static_url_path="")
 CORS(app)
@@ -222,6 +226,154 @@ def api_search():
         if query in hay:
             results.append(m)
     return jsonify({"query": query, "results": results, "total": len(results)})
+
+
+# --- Local products (CRUD) for cross-app REST integration assignment ---
+# Seed from movies so the app has meaningful local data.
+LOCAL_PRODUCTS = []
+_NEXT_PRODUCT_ID = 1
+
+def _seed_products():
+    global LOCAL_PRODUCTS, _NEXT_PRODUCT_ID
+    if LOCAL_PRODUCTS:
+        return
+    for m in _get_movies().values():
+        LOCAL_PRODUCTS.append({
+            "id": m["movie_id"],
+            "name": m["title"],
+            "description": f"Movie recommendation catalog item. Genres: {', '.join(m.get('genres', []))}",
+            "price": round(4.99 + (m["movie_id"] % 5) * 1.5, 2),
+            "category": (m.get("genres") or ["Movie"])[0],
+            "source": "local"
+        })
+    _NEXT_PRODUCT_ID = (max([p["id"] for p in LOCAL_PRODUCTS]) + 1) if LOCAL_PRODUCTS else 1
+
+_seed_products()
+
+
+def _fetch_partner_products():
+    """Call partner REST API from backend (not from browser)."""
+    url = f"{PARTNER_API_BASE}/api/products"
+    req = urllib.request.Request(url, headers={"Accept": "application/json", "User-Agent": "semester-project-73500/1.0"})
+    try:
+        with urllib.request.urlopen(req, timeout=8) as resp:
+            raw = resp.read().decode("utf-8")
+            data = json.loads(raw)
+            if isinstance(data, dict) and "products" in data:
+                data = data["products"]
+            if not isinstance(data, list):
+                return [], f"Unexpected partner response format from {url}"
+            # normalize
+            items = []
+            for p in data:
+                if not isinstance(p, dict):
+                    continue
+                items.append({
+                    "id": p.get("id"),
+                    "name": p.get("name") or p.get("title") or "Unnamed",
+                    "description": p.get("description") or "",
+                    "price": p.get("price"),
+                    "category": p.get("category") or "",
+                    "source": "partner"
+                })
+            return items, None
+    except urllib.error.HTTPError as e:
+        return [], f"Partner API HTTP error {e.code} at {url}"
+    except Exception as e:
+        return [], f"Partner API unavailable: {e}"
+
+
+@app.get("/api/products")
+def api_products():
+    """Own products/entities exposed via REST API (for partner integration)."""
+    _seed_products()
+    return jsonify(LOCAL_PRODUCTS)
+
+
+@app.get("/api/products/<int:product_id>")
+def api_product_detail(product_id):
+    _seed_products()
+    for p in LOCAL_PRODUCTS:
+        if p["id"] == product_id:
+            return jsonify(p)
+    return jsonify({"error": "Product not found"}), 404
+
+
+@app.post("/api/products")
+def api_create_product():
+    global _NEXT_PRODUCT_ID
+    _seed_products()
+    payload = request.get_json(silent=True) or {}
+    name = (payload.get("name") or "").strip()
+    if not name:
+        return jsonify({"error": "name is required"}), 400
+    product = {
+        "id": payload.get("id") or _NEXT_PRODUCT_ID,
+        "name": name,
+        "description": (payload.get("description") or "").strip(),
+        "price": payload.get("price", 0),
+        "category": (payload.get("category") or "Movie").strip(),
+        "source": "local"
+    }
+    try:
+        product["id"] = int(product["id"])
+        product["price"] = float(product["price"])
+    except Exception:
+        return jsonify({"error": "id must be int and price must be number"}), 400
+    if any(p["id"] == product["id"] for p in LOCAL_PRODUCTS):
+        return jsonify({"error": "Product with this id already exists"}), 409
+    LOCAL_PRODUCTS.append(product)
+    _NEXT_PRODUCT_ID = max(_NEXT_PRODUCT_ID, product["id"] + 1)
+    return jsonify(product), 201
+
+
+@app.put("/api/products/<int:product_id>")
+def api_update_product(product_id):
+    _seed_products()
+    payload = request.get_json(silent=True) or {}
+    for p in LOCAL_PRODUCTS:
+        if p["id"] == product_id:
+            if "name" in payload: p["name"] = str(payload["name"]).strip() or p["name"]
+            if "description" in payload: p["description"] = str(payload["description"]).strip()
+            if "price" in payload: p["price"] = float(payload["price"])
+            if "category" in payload: p["category"] = str(payload["category"]).strip() or p["category"]
+            return jsonify(p)
+    return jsonify({"error": "Product not found"}), 404
+
+
+@app.delete("/api/products/<int:product_id>")
+def api_delete_product(product_id):
+    _seed_products()
+    global LOCAL_PRODUCTS
+    before = len(LOCAL_PRODUCTS)
+    LOCAL_PRODUCTS = [p for p in LOCAL_PRODUCTS if p["id"] != product_id]
+    if len(LOCAL_PRODUCTS) == before:
+        return jsonify({"error": "Product not found"}), 404
+    return jsonify({"status": "deleted", "id": product_id})
+
+
+@app.get("/api/external/products")
+def api_external_products():
+    """Fetch partner products via backend REST API call."""
+    items, error = _fetch_partner_products()
+    return jsonify({
+        "source": PARTNER_API_BASE,
+        "products": items,
+        "total": len(items),
+        "error": error
+    })
+
+
+@app.get("/api/integration/status")
+def api_integration_status():
+    items, error = _fetch_partner_products()
+    return jsonify({
+        "own_api": "ok",
+        "partner_api_base": PARTNER_API_BASE,
+        "partner_api_reachable": error is None,
+        "partner_products_count": len(items),
+        "error": error
+    })
 
 
 # --- Supabase-backed favorites (grade 5 / SQL demo) ---
