@@ -182,6 +182,15 @@ Environment variables (if using Supabase):
 - `SUPABASE_URL`
 - `SUPABASE_KEY`
 - `SECRET_KEY` (optional, for auth token signing)
+- `TMDB_API_KEY` (optional, for TMDB search/import)
+
+## TMDB (optional)
+
+You can connect TMDB API for movie search/import.
+
+- Set `TMDB_API_KEY` in environment variables (do not commit the key).
+- Use the sidebar “Import from TMDB” box.
+- Attribution: This product uses the TMDB API but is not endorsed or certified by TMDB.
 
 ## Notes
 

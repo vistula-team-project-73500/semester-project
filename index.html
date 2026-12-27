@@ -81,8 +81,11 @@
     </div>
 
     <div class="side-card">
-      <h3 class="side-title">Tip</h3>
-      <p class="muted" style="margin:0">Use “Blend two movies” to discover something unexpected.</p>
+      <h3 class="side-title">Import from TMDB</h3>
+      <p class="muted" style="margin-top:0">Search TMDB and add a movie to your local catalog.</p>
+      <input id="tmdbSearchInput" placeholder="Search TMDB..." style="margin-bottom:8px" />
+      <button class="btn small ghost" id="tmdbSearchBtn" style="width:100%">Search TMDB</button>
+      <div id="tmdbResults" class="muted" style="margin-top:10px"></div>
     </div>
   </aside>
 
@@ -139,7 +142,7 @@
       <div id="catalogScroll" class="hscroll"></div>
     </section>
 
-    <div class="footer">MovieMind — student project. Recommendations use enriched movie profiles and adjustable matching presets.</div>
+    <div class="footer">MovieMind — student project. Recommendations use enriched movie profiles and adjustable matching presets.<br><span style="opacity:.85">This product uses the TMDB API but is not endorsed or certified by TMDB.</span></div>
   </main>
 </div>
 

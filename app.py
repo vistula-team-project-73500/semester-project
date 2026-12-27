@@ -7,6 +7,7 @@ from flask_cors import CORS
 from werkzeug.security import generate_password_hash, check_password_hash
 from itsdangerous import URLSafeTimedSerializer, BadSignature, SignatureExpired
 import uuid
+import urllib.request, urllib.parse
 
 from recommender import (
     load_movies,
@@ -52,6 +53,50 @@ def _load_config():
     return cfg
 
 CONFIG = _load_config()
+
+TMDB_API_KEY = os.environ.get("TMDB_API_KEY", "")
+TMDB_BASE = "https://api.themoviedb.org/3"
+TMDB_IMG = "https://image.tmdb.org/t/p/w500"
+
+def _tmdb_get(path, params=None):
+    if not TMDB_API_KEY:
+        raise RuntimeError("TMDB_API_KEY is not configured")
+    params = dict(params or {})
+    params["api_key"] = TMDB_API_KEY
+    url = f"{TMDB_BASE}{path}?{urllib.parse.urlencode(params)}"
+    req = urllib.request.Request(url, headers={"Accept":"application/json","User-Agent":"MovieMind/1.0"})
+    with urllib.request.urlopen(req, timeout=20) as r:
+        return json.loads(r.read().decode("utf-8"))
+
+def _tmdb_movie_to_local(d, movie_id):
+    genres = [g.get("name") for g in d.get("genres", []) if g.get("name")] or ["Movie"]
+    overview = (d.get("overview") or "").strip()
+    poster = (TMDB_IMG + d["poster_path"]) if d.get("poster_path") else ""
+    credits = d.get("credits", {}) or {}
+    director = ", ".join([c.get("name") for c in credits.get("crew", []) if c.get("job") == "Director" and c.get("name")][:2])
+    cast = ", ".join([c.get("name") for c in credits.get("cast", []) if c.get("name")][:4])
+    keywords = [k.get("name") for k in ((d.get("keywords") or {}).get("keywords") or []) if k.get("name")][:8]
+    movie = {
+        "movie_id": int(movie_id),
+        "title": d.get("title") or d.get("name") or "Untitled",
+        "genres": genres[:3],
+        "poster_url": poster,
+        "description": overview[:300],
+    }
+    profile = {
+        "year": int((d.get("release_date") or "0000")[:4] or 0),
+        "director": director,
+        "cast": cast,
+        "mood": "",
+        "pacing": "",
+        "themes": "",
+        "style": "",
+        "tags": keywords,
+        "popularity": round(float(d.get("popularity") or 0), 2),
+        "tmdb_id": d.get("id"),
+    }
+    return movie, profile
+
 DB = DatabaseManager(CONFIG.get("supabaseUrl"), CONFIG.get("supabaseKey"))
 DB.connect()
 AI = AIAssistant()
@@ -185,6 +230,7 @@ def health():
         "database": "supabase" if DB._connected else "csv-fallback",
         "supabase_configured": bool(CONFIG.get("supabaseUrl") and CONFIG.get("supabaseKey")),
         "supabase_error": DB._last_error,
+        "tmdb_configured": bool(TMDB_API_KEY),
         "movies_loaded": len(_get_movies()),
         "ratings_loaded": len(_get_ratings()),
     })
@@ -340,6 +386,81 @@ def api_stats():
         "database": "supabase" if DB._connected else "csv-fallback",
     })
 
+
+
+@app.get("/api/tmdb/search")
+def api_tmdb_search():
+    q = (request.args.get("q") or "").strip()
+    if not q:
+        return jsonify({"results": [], "error": None})
+    if not TMDB_API_KEY:
+        return jsonify({"results": [], "error": "TMDB_API_KEY is not configured on the server."}), 400
+    try:
+        data = _tmdb_get("/search/movie", {"query": q, "page": 1, "include_adult": "false"})
+        results = []
+        for m in (data.get("results") or [])[:8]:
+            results.append({
+                "tmdb_id": m.get("id"),
+                "title": m.get("title"),
+                "year": (m.get("release_date") or "")[:4],
+                "overview": (m.get("overview") or "")[:180],
+                "poster_url": (TMDB_IMG + m["poster_path"]) if m.get("poster_path") else "",
+            })
+        return jsonify({"results": results, "error": None})
+    except Exception as e:
+        return jsonify({"results": [], "error": str(e)}), 500
+
+
+@app.post("/api/tmdb/import")
+def api_tmdb_import():
+    payload = request.get_json(silent=True) or {}
+    tmdb_id = payload.get("tmdb_id")
+    if not tmdb_id:
+        return jsonify({"error": "tmdb_id is required"}), 400
+    if not TMDB_API_KEY:
+        return jsonify({"error": "TMDB_API_KEY is not configured on the server."}), 400
+    try:
+        details = _tmdb_get(f"/movie/{int(tmdb_id)}", {"append_to_response": "credits,keywords"})
+        movies = _get_movies()
+        # avoid duplicate by tmdb title/year
+        title_lower = (details.get("title") or "").strip().lower()
+        for m in movies.values():
+            if (m.get("title") or "").strip().lower() == title_lower:
+                return jsonify({"status": "exists", "movie": m})
+        next_id = max(movies.keys()) + 1 if movies else 1
+        movie, profile = _tmdb_movie_to_local(details, next_id)
+        # persist to CSV
+        csv_path = BASE_DIR / "data" / "movies.csv"
+        rows = []
+        if csv_path.exists():
+            import csv
+            with csv_path.open(newline="", encoding="utf-8") as f:
+                rows = list(csv.DictReader(f))
+        rows.append({
+            "movie_id": str(movie["movie_id"]),
+            "title": movie["title"],
+            "genres": "|".join(movie.get("genres", [])),
+            "poster_url": movie.get("poster_url", ""),
+            "description": movie.get("description", ""),
+        })
+        import csv
+        with csv_path.open("w", newline="", encoding="utf-8") as f:
+            w = csv.DictWriter(f, fieldnames=["movie_id","title","genres","poster_url","description"])
+            w.writeheader(); w.writerows(rows)
+        # persist profile
+        profiles_path = BASE_DIR / "data" / "movie_profiles.json"
+        prof = {}
+        if profiles_path.exists():
+            try: prof = json.loads(profiles_path.read_text(encoding="utf-8"))
+            except: prof = {}
+        prof[str(next_id)] = profile
+        profiles_path.write_text(json.dumps(prof, ensure_ascii=False, indent=2), encoding="utf-8")
+
+        # update in-memory
+        MOVIES[next_id] = movie
+        return jsonify({"status": "imported", "movie": movie})
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
 
 @app.get("/api/search")
 def api_search():

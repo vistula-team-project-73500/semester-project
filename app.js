@@ -281,6 +281,41 @@ function wire() {
   document.getElementById('loginBtn').addEventListener('click', login);
   document.getElementById('registerBtn').addEventListener('click', register);
   document.getElementById('logoutBtn').addEventListener('click', logout);
+  const tmdbBtn = document.getElementById('tmdbSearchBtn');
+  if (tmdbBtn) tmdbBtn.addEventListener('click', searchTmdb);
+  const tmdbInput = document.getElementById('tmdbSearchInput');
+  if (tmdbInput) tmdbInput.addEventListener('keydown', (e)=>{ if(e.key==='Enter'){ e.preventDefault(); searchTmdb(); } });
+}
+
+async function searchTmdb() {
+  const q = document.getElementById('tmdbSearchInput').value.trim();
+  const target = document.getElementById('tmdbResults');
+  if (!q) { target.textContent = 'Type a movie name.'; return; }
+  target.textContent = 'Searching TMDB...';
+  try {
+    const data = await fetchJson(`/api/tmdb/search?q=${encodeURIComponent(q)}`);
+    const results = data.results || [];
+    if (!results.length) { target.textContent = data.error || 'No results.'; return; }
+    target.innerHTML = results.map(m => `
+      <div style="padding:8px 0;border-bottom:1px solid rgba(255,255,255,.06)">
+        <div style="font-size:13px"><strong>${esc(m.title||'')}</strong> <span class="muted">(${esc(m.year||'')})</span></div>
+        <button class="watch-btn" style="margin-top:6px" data-tmdb-import="${m.tmdb_id}">Import</button>
+      </div>`).join('');
+    target.querySelectorAll('[data-tmdb-import]').forEach(btn => btn.addEventListener('click', async () => {
+      const tmdbId = Number(btn.getAttribute('data-tmdb-import'));
+      btn.textContent = 'Importing...';
+      try {
+        const res = await fetchJson('/api/tmdb/import', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({tmdb_id: tmdbId}) });
+        btn.textContent = res.status === 'exists' ? 'Already in catalog' : 'Imported';
+        await loadMovies();
+        if (res.movie && res.movie.movie_id) selectMovie(res.movie.movie_id);
+      } catch (e) {
+        btn.textContent = 'Import failed';
+      }
+    }));
+  } catch (e) {
+    target.textContent = e.message || 'TMDB search failed.';
+  }
 }
 
 async function init() {
