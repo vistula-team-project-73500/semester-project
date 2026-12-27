@@ -109,7 +109,7 @@ function cardHtml(movie, reason, score) {
         <p class="movie-desc">${desc}</p>
         <div class="movie-genres">${genres}</div>
         <div class="movie-meta">
-          <span class="score">Score ${scoreText}/10</span>
+          <span class="score">Match ${scoreText}/10</span>
           <button class="watch-btn ${inW ? 'active' : ''}" data-watch-id="${movie.movie_id}">${inW ? '♥ Saved' : '♡ Watchlist'}</button>
         </div>
         <div class="reason" style="margin-top:8px">${reasonText}</div>

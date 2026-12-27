@@ -637,15 +637,16 @@ class RecommendationEngine:
             other_genres = set(other.get("genres", []))
             shared = seed_genres.intersection(other_genres)
             if len(shared) == 1 and len(seed_genres) >= 2:
-                combined *= 0.75
+                combined *= 0.6
             # Family/animation guardrail
             familyish = {"Animation", "Family"}
             if seed_genres.intersection(familyish) and not other_genres.intersection(familyish | {"Adventure", "Comedy", "Fantasy"}):
-                combined *= 0.45
+                combined *= 0.35
             if seed_genres.intersection(familyish) and other_genres.intersection({"Horror", "Crime", "Thriller"}) and not other_genres.intersection(familyish):
                 combined *= 0.2
 
-            score = round(max(1.0, min(10.0, combined * 10)), 1)
+            # Calibrated to a more intuitive 1-10 match score
+            score = round(max(1.0, min(10.0, 2.0 + (combined * 8.5))), 1)
 
             if score >= min_score:
                 scored.append({
