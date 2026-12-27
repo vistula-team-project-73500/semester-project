@@ -53,19 +53,19 @@ INSERT INTO movies (id, title, genres, poster_url, description) OVERRIDING SYSTE
 (15,'Superbad','Comedy','images/superbad.jpg','Two mismatched detectives team up to solve a case that becomes an unlikely friendship.'),
 (16,'Interstellar','Sci-Fi|Drama|Adventure','images/interstellar.jpg','A former pilot leads a mission through a wormhole to find a new home for humanity as Earth fades.'),
 (17,'The Godfather','Crime|Drama','images/the-godfather.jpg','The aging patriarch of an organized crime dynasty transfers control to his reluctant son.'),
-(18,'Pulp Fiction','Crime|Drama|Thriller','https://images.unsplash.com/photo-1594909122845-11baa439b7bf?w=500&auto=format&fit=crop','Interwoven crime stories in Los Angeles unfold with dark humor, violence, and unforgettable dialogue.'),
-(19,'Forrest Gump','Drama|Romance','https://images.unsplash.com/photo-1524985069026-dd778a71c7b4?w=500&auto=format&fit=crop','A kind-hearted man witnesses historic moments while pursuing his lifelong love, Jenny.'),
-(20,'The Shawshank Redemption','Drama','https://images.unsplash.com/photo-1478720568477-152d9b164e26?w=500&auto=format&fit=crop','A banker sentenced for a crime he didn''t commit forms a deep friendship and plans hope behind bars.'),
-(21,'Gladiator','Action|Drama|Adventure','https://images.unsplash.com/photo-1534447677768-be436bb09401?w=500&auto=format&fit=crop','A betrayed Roman general becomes a gladiator and fights his way toward justice for his family.'),
-(22,'Parasite','Drama|Thriller','https://images.unsplash.com/photo-1517604931442-7e0c8ed2963c?w=500&auto=format&fit=crop','A poor family schemes to infiltrate a wealthy household, exposing class tensions with shocking turns.'),
-(23,'Spider-Man: Into the Spider-Verse','Animation|Action|Adventure','https://images.unsplash.com/photo-1531259683007-016a7b628fc3?w=500&auto=format&fit=crop','Teenager Miles Morales becomes Spider-Man and teams up with heroes from other dimensions.'),
-(24,'Coco','Animation|Family|Adventure','https://images.unsplash.com/photo-1512149177596-f817c7ef5d4c?w=500&auto=format&fit=crop','A young musician journeys to the Land of the Dead to uncover his family''s hidden history.'),
-(25,'Mad Max: Fury Road','Action|Sci-Fi|Thriller','https://images.unsplash.com/photo-1485846234645-a62644f84728?w=500&auto=format&fit=crop','In a desert wasteland, rebels flee a tyrant in a high-octane chase for freedom.'),
-(26,'La La Land','Romance|Drama|Comedy','https://images.unsplash.com/photo-1514525253161-7a46d19cd819?w=500&auto=format&fit=crop','An aspiring actress and a jazz musician fall in love while chasing their dreams in Los Angeles.'),
-(27,'The Grand Budapest Hotel','Comedy|Drama','https://images.unsplash.com/photo-1460881680858-30d872d5b530?w=500&auto=format&fit=crop','A legendary concierge and his protege get caught up in a murder mystery and a stolen painting.'),
-(28,'Se7en','Crime|Thriller|Drama','https://images.unsplash.com/photo-1509347528160-9a9e33742cdb?w=500&auto=format&fit=crop','Two detectives hunt a serial killer who uses the seven deadly sins as his motive.'),
-(29,'The Social Network','Drama','https://images.unsplash.com/photo-1522202176988-66273c2fd55f?w=500&auto=format&fit=crop','The turbulent founding of Facebook sparks ambition, betrayal, and legal battles.'),
-(30,'Dune','Sci-Fi|Adventure|Drama','https://images.unsplash.com/photo-1446776811953-b23d57bd21aa?w=500&auto=format&fit=crop','A gifted young noble travels to a dangerous desert planet where spice, power, and destiny collide.')
+(18,'Pulp Fiction','Crime|Drama|Thriller','images/pulp-fiction.jpg','Interwoven crime stories in Los Angeles unfold with dark humor, violence, and unforgettable dialogue.'),
+(19,'Forrest Gump','Drama|Romance','images/forrest-gump.jpg','A kind-hearted man witnesses historic moments while pursuing his lifelong love, Jenny.'),
+(20,'The Shawshank Redemption','Drama','images/shawshank-redemption.jpg','A banker sentenced for a crime he didn''t commit forms a deep friendship and plans hope behind bars.'),
+(21,'Gladiator','Action|Drama|Adventure','images/gladiator.jpg','A betrayed Roman general becomes a gladiator and fights his way toward justice for his family.'),
+(22,'Parasite','Drama|Thriller','images/parasite.jpg','A poor family schemes to infiltrate a wealthy household, exposing class tensions with shocking turns.'),
+(23,'Spider-Man: Into the Spider-Verse','Animation|Action|Adventure','images/spider-verse.jpg','Teenager Miles Morales becomes Spider-Man and teams up with heroes from other dimensions.'),
+(24,'Coco','Animation|Family|Adventure','images/coco.jpg','A young musician journeys to the Land of the Dead to uncover his family''s hidden history.'),
+(25,'Mad Max: Fury Road','Action|Sci-Fi|Thriller','images/mad-max-fury-road.jpg','In a desert wasteland, rebels flee a tyrant in a high-octane chase for freedom.'),
+(26,'La La Land','Romance|Drama|Comedy','images/la-la-land.jpg','An aspiring actress and a jazz musician fall in love while chasing their dreams in Los Angeles.'),
+(27,'The Grand Budapest Hotel','Comedy|Drama','images/grand-budapest-hotel.jpg','A legendary concierge and his protege get caught up in a murder mystery and a stolen painting.'),
+(28,'Se7en','Crime|Thriller|Drama','images/se7en.jpg','Two detectives hunt a serial killer who uses the seven deadly sins as his motive.'),
+(29,'The Social Network','Drama','images/social-network.jpg','The turbulent founding of Facebook sparks ambition, betrayal, and legal battles.'),
+(30,'Dune','Sci-Fi|Adventure|Drama','images/dune.jpg','A gifted young noble travels to a dangerous desert planet where spice, power, and destiny collide.')
 ON CONFLICT (id) DO UPDATE SET title=EXCLUDED.title, genres=EXCLUDED.genres, poster_url=EXCLUDED.poster_url, description=EXCLUDED.description;
 
 INSERT INTO ratings (user_id, movie_id, rating) VALUES
