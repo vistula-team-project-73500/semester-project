@@ -1,0 +1,448 @@
+{
+  "1": {
+    "year": 1999,
+    "director": "Lana Wachowski, Lilly Wachowski",
+    "cast": "Keanu Reeves, Laurence Fishburne",
+    "mood": "dark, philosophical, tense",
+    "pacing": "fast-paced",
+    "themes": "reality vs simulation, freedom, identity, rebellion",
+    "style": "cyberpunk, stylized action, green-tinted sci-fi",
+    "tags": [
+      "simulation",
+      "martial arts",
+      "sci-fi action",
+      "mind-bending"
+    ],
+    "popularity": 95
+  },
+  "2": {
+    "year": 2014,
+    "director": "Chad Stahelski",
+    "cast": "Keanu Reeves",
+    "mood": "dark, intense, stylish",
+    "pacing": "fast-paced",
+    "themes": "revenge, grief, underworld code",
+    "style": "neo-noir action, choreographed gun-fu",
+    "tags": [
+      "revenge",
+      "assassin",
+      "action",
+      "stylish violence"
+    ],
+    "popularity": 85
+  },
+  "3": {
+    "year": 2010,
+    "director": "Christopher Nolan",
+    "cast": "Leonardo DiCaprio, Joseph Gordon-Levitt",
+    "mood": "mind-bending, tense, emotional",
+    "pacing": "escalating",
+    "themes": "dreams, guilt, reality, loss",
+    "style": "cerebral blockbuster, layered narrative, Hans Zimmer score",
+    "tags": [
+      "dream heist",
+      "twist",
+      "sci-fi thriller",
+      "complex plot"
+    ],
+    "popularity": 98
+  },
+  "4": {
+    "year": 2004,
+    "director": "Nick Cassavetes",
+    "cast": "Ryan Gosling, Rachel McAdams",
+    "mood": "romantic, emotional, nostalgic",
+    "pacing": "slow-burn",
+    "themes": "love, memory, class difference, devotion",
+    "style": "sentimental romance, warm period drama",
+    "tags": [
+      "romance",
+      "tearjerker",
+      "love story"
+    ],
+    "popularity": 80
+  },
+  "5": {
+    "year": 2005,
+    "director": "Joe Wright",
+    "cast": "Keira Knightley, Matthew Macfadyen",
+    "mood": "romantic, witty, elegant",
+    "pacing": "steady",
+    "themes": "love, pride, class, misunderstandings",
+    "style": "period drama, literary adaptation",
+    "tags": [
+      "romance",
+      "period drama",
+      "classic love story"
+    ],
+    "popularity": 75
+  },
+  "6": {
+    "year": 2014,
+    "director": "Christopher Nolan",
+    "cast": "Matthew McConaughey, Anne Hathaway",
+    "mood": "epic, emotional, philosophical",
+    "pacing": "slow-burn",
+    "themes": "love across time, survival, sacrifice, science",
+    "style": "epic sci-fi, emotional spectacle, Hans Zimmer score",
+    "tags": [
+      "space",
+      "time dilation",
+      "emotional sci-fi",
+      "epic"
+    ],
+    "popularity": 96
+  },
+  "7": {
+    "year": 2008,
+    "director": "Christopher Nolan",
+    "cast": "Christian Bale, Heath Ledger",
+    "mood": "dark, intense, gritty",
+    "pacing": "fast-paced",
+    "themes": "chaos vs order, morality, heroism",
+    "style": "grounded crime epic, noir superhero",
+    "tags": [
+      "superhero",
+      "joker",
+      "crime thriller",
+      "dark"
+    ],
+    "popularity": 99
+  },
+  "8": {
+    "year": 1995,
+    "director": "John Lasseter",
+    "cast": "Tom Hanks, Tim Allen",
+    "mood": "fun, warm, adventurous",
+    "pacing": "fast-paced",
+    "themes": "friendship, jealousy, loyalty",
+    "style": "family animation, buddy adventure",
+    "tags": [
+      "animated",
+      "family",
+      "toys",
+      "friendship"
+    ],
+    "popularity": 90
+  },
+  "9": {
+    "year": 2003,
+    "director": "Andrew Stanton",
+    "cast": "Albert Brooks, Ellen DeGeneres",
+    "mood": "heartwarming, funny, adventurous",
+    "pacing": "steady",
+    "themes": "parental love, courage, trust",
+    "style": "colorful family animation, ocean adventure",
+    "tags": [
+      "animated",
+      "family",
+      "ocean",
+      "adventure"
+    ],
+    "popularity": 88
+  },
+  "10": {
+    "year": 2009,
+    "director": "Todd Phillips",
+    "cast": "Bradley Cooper, Zach Galifianakis",
+    "mood": "raunchy, chaotic, funny",
+    "pacing": "fast-paced",
+    "themes": "friendship, chaos, bad decisions",
+    "style": "adult comedy, outrageous misadventure",
+    "tags": [
+      "comedy",
+      "bachelor party",
+      "vegas",
+      "adult humor"
+    ],
+    "popularity": 84
+  },
+  "11": {
+    "year": 2012,
+    "director": "Joss Whedon",
+    "cast": "Robert Downey Jr., Chris Evans",
+    "mood": "exciting, fun, heroic",
+    "pacing": "fast-paced",
+    "themes": "teamwork, sacrifice, heroism",
+    "style": "superhero ensemble, blockbuster action",
+    "tags": [
+      "superhero",
+      "marvel",
+      "team-up",
+      "action"
+    ],
+    "popularity": 92
+  },
+  "12": {
+    "year": 1997,
+    "director": "James Cameron",
+    "cast": "Leonardo DiCaprio, Kate Winslet",
+    "mood": "romantic, tragic, epic",
+    "pacing": "slow-burn",
+    "themes": "love, class, disaster, loss",
+    "style": "epic romance, disaster spectacle",
+    "tags": [
+      "romance",
+      "disaster",
+      "tragic love",
+      "epic"
+    ],
+    "popularity": 97
+  },
+  "13": {
+    "year": 2010,
+    "director": "Martin Scorsese",
+    "cast": "Leonardo DiCaprio",
+    "mood": "dark, mysterious, psychological",
+    "pacing": "slow-burn",
+    "themes": "grief, guilt, reality, trauma",
+    "style": "psychological thriller, noir atmosphere",
+    "tags": [
+      "twist ending",
+      "psychological",
+      "mystery",
+      "island"
+    ],
+    "popularity": 86
+  },
+  "14": {
+    "year": 1972,
+    "director": "Francis Ford Coppola",
+    "cast": "Marlon Brando, Al Pacino",
+    "mood": "dark, serious, tense",
+    "pacing": "slow-burn",
+    "themes": "power, family, loyalty, crime",
+    "style": "classic crime drama, operatic mafia saga",
+    "tags": [
+      "mafia",
+      "classic",
+      "crime family",
+      "masterpiece"
+    ],
+    "popularity": 99
+  },
+  "15": {
+    "year": 2015,
+    "director": "Pete Docter",
+    "cast": "Amy Poehler, Phyllis Smith",
+    "mood": "emotional, funny, heartfelt",
+    "pacing": "steady",
+    "themes": "emotions, growing up, sadness, family",
+    "style": "colorful family animation, emotional storytelling",
+    "tags": [
+      "animated",
+      "family",
+      "emotions",
+      "coming of age"
+    ],
+    "popularity": 89
+  },
+  "18": {
+    "year": 1994,
+    "director": "Quentin Tarantino",
+    "cast": "John Travolta, Samuel L. Jackson",
+    "mood": "cool, darkly funny, tense",
+    "pacing": "nonlinear fast-paced",
+    "themes": "crime, redemption, chance",
+    "style": "stylized dialogue, nonlinear crime anthology",
+    "tags": [
+      "cult classic",
+      "crime",
+      "nonlinear",
+      "tarantino"
+    ],
+    "popularity": 94
+  },
+  "19": {
+    "year": 1994,
+    "director": "Robert Zemeckis",
+    "cast": "Tom Hanks",
+    "mood": "heartwarming, nostalgic, emotional",
+    "pacing": "steady",
+    "themes": "destiny, love, innocence, history",
+    "style": "feel-good drama, historical journey",
+    "tags": [
+      "feel good",
+      "life story",
+      "romance",
+      "classic"
+    ],
+    "popularity": 95
+  },
+  "20": {
+    "year": 1994,
+    "director": "Frank Darabont",
+    "cast": "Tim Robbins, Morgan Freeman",
+    "mood": "hopeful, emotional, serious",
+    "pacing": "slow-burn",
+    "themes": "hope, friendship, freedom, injustice",
+    "style": "prison drama, uplifting classic",
+    "tags": [
+      "prison",
+      "hope",
+      "friendship",
+      "masterpiece"
+    ],
+    "popularity": 99
+  },
+  "21": {
+    "year": 2000,
+    "director": "Ridley Scott",
+    "cast": "Russell Crowe",
+    "mood": "epic, intense, emotional",
+    "pacing": "fast-paced",
+    "themes": "revenge, honor, freedom, grief",
+    "style": "historical epic, brutal action",
+    "tags": [
+      "gladiator",
+      "revenge",
+      "epic",
+      "historical"
+    ],
+    "popularity": 90
+  },
+  "22": {
+    "year": 2019,
+    "director": "Bong Joon-ho",
+    "cast": "Song Kang-ho",
+    "mood": "dark, tense, satirical",
+    "pacing": "escalating",
+    "themes": "class inequality, deception, survival",
+    "style": "genre-bending thriller, social satire",
+    "tags": [
+      "class struggle",
+      "twist",
+      "thriller",
+      "social commentary"
+    ],
+    "popularity": 93
+  },
+  "23": {
+    "year": 2018,
+    "director": "Bob Persichetti, Peter Ramsey",
+    "cast": "Shameik Moore, Hailee Steinfeld",
+    "mood": "fun, energetic, emotional",
+    "pacing": "fast-paced",
+    "themes": "identity, courage, belonging",
+    "style": "stylized animation, comic-book visuals",
+    "tags": [
+      "animated",
+      "superhero",
+      "multiverse",
+      "stylish"
+    ],
+    "popularity": 92
+  },
+  "24": {
+    "year": 2017,
+    "director": "Lee Unkrich",
+    "cast": "Anthony Gonzalez",
+    "mood": "heartwarming, colorful, emotional",
+    "pacing": "steady",
+    "themes": "family, memory, music, legacy",
+    "style": "vibrant family animation, musical adventure",
+    "tags": [
+      "animated",
+      "family",
+      "music",
+      "mexico"
+    ],
+    "popularity": 87
+  },
+  "25": {
+    "year": 2015,
+    "director": "George Miller",
+    "cast": "Tom Hardy, Charlize Theron",
+    "mood": "intense, wild, relentless",
+    "pacing": "fast-paced",
+    "themes": "survival, freedom, rebellion",
+    "style": "high-octane action, practical stunts, desert spectacle",
+    "tags": [
+      "action",
+      "chase",
+      "post-apocalyptic",
+      "visual spectacle"
+    ],
+    "popularity": 88
+  },
+  "26": {
+    "year": 2016,
+    "director": "Damien Chazelle",
+    "cast": "Ryan Gosling, Emma Stone",
+    "mood": "romantic, dreamy, bittersweet",
+    "pacing": "steady",
+    "themes": "dreams, love, ambition, sacrifice",
+    "style": "musical romance, colorful modern classic",
+    "tags": [
+      "musical",
+      "romance",
+      "dreams",
+      "bittersweet"
+    ],
+    "popularity": 86
+  },
+  "27": {
+    "year": 2014,
+    "director": "Wes Anderson",
+    "cast": "Ralph Fiennes",
+    "mood": "quirky, funny, charming",
+    "pacing": "fast-paced",
+    "themes": "friendship, loyalty, nostalgia",
+    "style": "symmetrical whimsical comedy, stylized pastel visuals",
+    "tags": [
+      "wes anderson",
+      "quirky",
+      "comedy",
+      "stylized"
+    ],
+    "popularity": 82
+  },
+  "28": {
+    "year": 1995,
+    "director": "David Fincher",
+    "cast": "Brad Pitt, Morgan Freeman",
+    "mood": "dark, grim, tense",
+    "pacing": "slow-burn",
+    "themes": "sin, obsession, morality, justice",
+    "style": "dark crime thriller, bleak neo-noir",
+    "tags": [
+      "serial killer",
+      "twist ending",
+      "crime",
+      "dark"
+    ],
+    "popularity": 91
+  },
+  "29": {
+    "year": 2010,
+    "director": "David Fincher",
+    "cast": "Jesse Eisenberg, Andrew Garfield",
+    "mood": "tense, sharp, dramatic",
+    "pacing": "fast-paced",
+    "themes": "ambition, betrayal, power, friendship",
+    "style": "dialogue-driven drama, sleek modern biopic",
+    "tags": [
+      "tech",
+      "betrayal",
+      "drama",
+      "facebook"
+    ],
+    "popularity": 84
+  },
+  "30": {
+    "year": 2021,
+    "director": "Denis Villeneuve",
+    "cast": "Timothée Chalamet, Zendaya",
+    "mood": "epic, serious, atmospheric",
+    "pacing": "slow-burn",
+    "themes": "destiny, power, survival, politics",
+    "style": "grand sci-fi epic, monumental visuals",
+    "tags": [
+      "sci-fi",
+      "epic",
+      "desert planet",
+      "politics"
+    ],
+    "popularity": 90
+  }
+}

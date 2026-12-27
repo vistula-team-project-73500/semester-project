@@ -45,6 +45,7 @@ let watchlistIds = new Set();
 let authToken = localStorage.getItem('authToken') || '';
 let currentUser = null;
 const savedEmail = localStorage.getItem('savedEmail') || '';
+let contentPreset = 'balanced';
 
 const movieSelect = document.getElementById('contentMovie');
 const userSelect = document.getElementById('userSelect');
@@ -215,17 +216,23 @@ function explainContent(seed, candidate) {
   return 'Similar style/metadata';
 }
 
-function recommendContentLocal(movieId) {
+function recommendContentLocal(movieId, preset='balanced') {
   const seed = moviesById[movieId];
   if (!seed) return [];
-  const seedGenres = new Set(seed.genres);
-  const seedWords = new Set((seed.title || '').toLowerCase().split(/\s+/).filter(Boolean));
+  const seedGenres = new Set(seed.genres || []);
+  const seedText = `${seed.title||''} ${(seed.genres||[]).join(' ')} ${seed.description||''}`.toLowerCase();
+  const seedWords = new Set(seedText.split(/[^a-z0-9]+/).filter(w=>w.length>2));
+  const weights = preset==='vibe' ? {genre:0.2,text:0.8} : preset==='plot' ? {genre:0.2,text:0.8} : preset==='creator' ? {genre:0.5,text:0.5} : {genre:0.6,text:0.4};
   return Object.values(moviesById).filter(m => m.movie_id !== movieId).map(m => {
-    const overlap = m.genres.filter(g => seedGenres.has(g)).length;
-    const union = new Set([...m.genres, ...seed.genres]).size || 1;
-    const titleOverlap = (m.title || '').toLowerCase().split(/\s+/).filter(w => seedWords.has(w)).length;
-    const score = Math.max(1, Math.min(10, ((overlap/union)*7 + Math.min(1,titleOverlap/2)*3) * 1.6));
-    return { ...m, score: Number(score.toFixed(1)), reason: explainContent(seed, m) };
+    const overlap = (m.genres||[]).filter(g => seedGenres.has(g)).length;
+    const union = new Set([...(m.genres||[]), ...(seed.genres||[])]).size || 1;
+    const genreSim = overlap/union;
+    const words = ( `${m.title||''} ${(m.genres||[]).join(' ')} ${m.description||''}`.toLowerCase().match(/[a-z0-9]+/g) || [] ).filter(w=>w.length>2);
+    const textOverlap = words.filter(w=>seedWords.has(w)).length;
+    const textSim = textOverlap / Math.max(3, Math.min(seedWords.size || 1, 12));
+    const combined = weights.genre*genreSim + weights.text*textSim;
+    const score = Math.max(1, Math.min(10, 2 + combined*10));
+    return { ...m, score: Number(score.toFixed(1)), reason: explainContent(seed, m) + (preset!=='balanced' ? ` (${preset} focus)` : '') };
   }).sort((a,b)=>b.score-a.score || a.title.localeCompare(b.title)).slice(0,10);
 }
 
@@ -258,10 +265,12 @@ function recommendPopularLocal(topN=10) {
 async function loadContent() {
   const movieId = Number(movieSelect.value);
   try {
-    const data = await fetchJson(`/api/recommend/content/${movieId}?top_n=10`);
+    const data = await fetchJson(`/api/recommend/content/${movieId}?top_n=10&preset=${encodeURIComponent(contentPreset)}`);
     renderMovies(contentResults, data.recommendations || [], 'Similar movie');
   } catch {
-    renderMovies(contentResults, recommendContentLocal(movieId), 'Similar movie');
+    // local fallback with simple preset weighting
+    const recs = recommendContentLocal(movieId, contentPreset);
+    renderMovies(contentResults, recs, 'Similar movie');
   }
 }
 
@@ -426,6 +435,14 @@ async function init() {
   const modal=document.getElementById('authModal'); if(modal) modal.addEventListener('click', (e)=>{ if(e.target===modal) closeAuthModal(); });
   const aBtn=document.getElementById('assistantBtn'); if(aBtn) aBtn.addEventListener('click', askAssistant);
   const aInput=document.getElementById('assistantInput'); if(aInput) aInput.addEventListener('keydown', (e)=>{ if(e.key==='Enter'){ e.preventDefault(); askAssistant(); } });
+  document.querySelectorAll('[data-preset]').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      contentPreset = btn.getAttribute('data-preset') || 'balanced';
+      document.querySelectorAll('[data-preset]').forEach(b => b.classList.toggle('active', b===btn));
+      await loadContent();
+    });
+  });
+  const defPreset = document.querySelector('[data-preset="balanced"]'); if (defPreset) defPreset.classList.add('active');
   document.getElementById('contentMovie').addEventListener('change', async () => { await loadContent(); await updateFeatured(); });
   document.getElementById('userSelect').addEventListener('change', async () => { await loadCollaborative(); await updateFeatured(); });
   renderAuthState();

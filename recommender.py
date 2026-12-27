@@ -30,6 +30,18 @@ def _get_data_path(filename):
     # default to project-root layout
     return _THIS_DIR / "data" / filename
 
+def load_movie_profiles(path=None):
+    # Load enriched movie profiles (deep passport data) if available.
+    path = Path(path) if path else _get_data_path("movie_profiles.json")
+    if not path.exists():
+        return {}
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        return {int(k): v for k, v in data.items()}
+    except Exception:
+        return {}
+
+
 
 # ==========================================
 # DATABASE LAYER (PostgreSQL/Supabase)
@@ -548,6 +560,7 @@ class RecommendationEngine:
         # Pre-compute vectors
         self.genre_vectors = {}
         self.title_vectors = {}
+        self.profiles = load_movie_profiles()
         self._precompute_vectors()
     
     def _precompute_vectors(self):
@@ -601,52 +614,130 @@ class RecommendationEngine:
             return 0.0
         return len(a & b) / len(a | b)
 
-    def recommend_content_based(self, movie_id, top_n=10, min_score=3.0):
-        """Content-based recommendation using genres, title, and description."""
+    def _text_tokens(self, *parts):
+        text = " ".join(str(p) for p in parts if p).lower()
+        return {t for t in ''.join(ch if ch.isalnum() or ch.isspace() else ' ' for ch in text).split() if len(t) > 2}
+
+    def _jaccard(self, a, b):
+        if not a or not b:
+            return 0.0
+        return len(a & b) / len(a | b)
+
+    def _profile(self, movie_id):
+        return self.profiles.get(int(movie_id), {})
+
+    def _profile_similarity_parts(self, seed_id, other_id):
+        # Multi-factor similarity using enriched profiles when available.
+        seed = self.movies.get(seed_id, {})
+        other = self.movies.get(other_id, {})
+        sp = self._profile(seed_id)
+        op = self._profile(other_id)
+
+        seed_genres = set(seed.get('genres', []))
+        other_genres = set(other.get('genres', []))
+        genre_score = self._jaccard(seed_genres, other_genres)
+
+        # Vibe: mood + pacing + style + tags
+        vibe_a = self._text_tokens(sp.get('mood'), sp.get('pacing'), sp.get('style'), ' '.join(sp.get('tags', [])))
+        vibe_b = self._text_tokens(op.get('mood'), op.get('pacing'), op.get('style'), ' '.join(op.get('tags', [])))
+        vibe_score = self._jaccard(vibe_a, vibe_b)
+
+        # Plot/themes: themes + description + tags
+        plot_a = self._text_tokens(sp.get('themes'), seed.get('description'), ' '.join(sp.get('tags', [])))
+        plot_b = self._text_tokens(op.get('themes'), other.get('description'), ' '.join(op.get('tags', [])))
+        plot_score = self._jaccard(plot_a, plot_b)
+
+        # Creators/style: director + cast
+        creator_a = self._text_tokens(sp.get('director'), sp.get('cast'))
+        creator_b = self._text_tokens(op.get('director'), op.get('cast'))
+        creator_score = self._jaccard(creator_a, creator_b)
+
+        # If no profile exists, fall back gracefully
+        has_profile = bool(sp or op)
+        return {
+            'genre': genre_score,
+            'vibe': vibe_score,
+            'plot': plot_score,
+            'creator': creator_score,
+            'has_profile': has_profile,
+        }
+
+    def recommend_content_based(self, movie_id, top_n=10, min_score=3.0, weights=None):
+        """Content-based recommendation using multi-factor movie profiles."""
         if movie_id not in self.movies:
             return []
 
         target = self.movies[movie_id]
         genre_vec = self.genre_vectors.get(movie_id, {})
         pop = self._popularity_scores()
+        profiles_available = bool(self.profiles)
+
+        # Default weights (can be overridden by "why did you like it?" presets)
+        w = {
+            'vibe': 0.40,      # mood/pacing/style/tags
+            'plot': 0.30,      # themes/description/tags
+            'genre': 0.15,     # genres
+            'creator': 0.15,   # director/cast
+        }
+        if weights:
+            for k in w:
+                if k in weights:
+                    w[k] = float(weights[k])
+            s = sum(w.values()) or 1.0
+            for k in w:
+                w[k] = w[k] / s
 
         scored = []
         for other_id, other in self.movies.items():
             if other_id == movie_id:
                 continue
 
-            # Genre similarity
+            # Basic signals
             other_genre_vec = self.genre_vectors.get(other_id, {})
             genre_sim = compute_cosine_similarity(genre_vec, other_genre_vec)
-
-            # Title similarity (simple word overlap)
             target_title = target.get("title", "").lower()
             other_title = other.get("title", "").lower()
             target_words = set(target_title.split())
             other_words = set(other_title.split())
             title_sim = (len(target_words & other_words) / len(target_words | other_words)) if (target_words and other_words) else 0
-
-            # Description/token similarity (metadata/plot keywords)
             desc_sim = self._description_sim(target, other)
 
-            # Combined: 55% genre, 20% title, 20% description, 5% popularity
-            combined = 0.55 * genre_sim + 0.20 * title_sim + 0.20 * desc_sim + 0.05 * pop.get(other_id, 0)
+            parts = self._profile_similarity_parts(movie_id, other_id)
+            has_profile = parts.get('has_profile')
 
-            # Penalty for weak single-genre overlap (e.g. kids movie vs adult comedy)
+            if has_profile:
+                # Multi-factor weighted score (plan): vibe/reviews + plot/tropes + genre/tags + creators
+                combined = (w['vibe'] * parts['vibe']) + (w['plot'] * parts['plot']) + (w['genre'] * max(parts['genre'], genre_sim)) + (w['creator'] * parts['creator'])
+                # small support from basic text/genre signals
+                combined = (0.82 * combined) + (0.10 * desc_sim) + (0.05 * genre_sim) + (0.03 * pop.get(other_id, 0))
+                reason_bits = []
+                if parts['vibe'] >= 0.18: reason_bits.append('similar vibe/mood')
+                if parts['plot'] >= 0.18: reason_bits.append('similar plot/themes')
+                if max(parts['genre'], genre_sim) >= 0.35: reason_bits.append('similar genres')
+                if parts['creator'] > 0: reason_bits.append('shared creators/cast')
+                reason = 'Similar ' + ', '.join(reason_bits[:2]) if reason_bits else 'Similar overall movie profile'
+            else:
+                combined = 0.55 * genre_sim + 0.20 * title_sim + 0.20 * desc_sim + 0.05 * pop.get(other_id, 0)
+                reason = 'Similar genres, keywords, and description'
+
+            # Guardrails
             seed_genres = set(target.get("genres", []))
             other_genres = set(other.get("genres", []))
             shared = seed_genres.intersection(other_genres)
-            if len(shared) == 1 and len(seed_genres) >= 2:
+            if len(shared) == 1 and len(seed_genres) >= 2 and not has_profile:
                 combined *= 0.6
-            # Family/animation guardrail
             familyish = {"Animation", "Family"}
             if seed_genres.intersection(familyish) and not other_genres.intersection(familyish | {"Adventure", "Comedy", "Fantasy"}):
-                combined *= 0.35
+                combined *= 0.45
             if seed_genres.intersection(familyish) and other_genres.intersection({"Horror", "Crime", "Thriller"}) and not other_genres.intersection(familyish):
                 combined *= 0.2
 
-            # Calibrated to a more intuitive 1-10 match score
-            score = round(max(1.0, min(10.0, 2.0 + (combined * 8.5))), 1)
+            # Popularity penalty (avoid always recommending only obvious blockbusters)
+            popularity_norm = pop.get(other_id, 0)
+            if popularity_norm > 0.85 and combined < 0.35:
+                combined *= 0.9
+
+            score = round(max(1.0, min(10.0, 2.0 + (combined * 10.0))), 1)
 
             if score >= min_score:
                 scored.append({
@@ -656,7 +747,7 @@ class RecommendationEngine:
                     "poster_url": other.get("poster_url", ""),
                     "description": other.get("description", ""),
                     "score": score,
-                    "reason": "Similar genres, keywords, and description"
+                    "reason": reason
                 })
 
         scored.sort(key=lambda x: (-x["score"], x["title"].lower()))
@@ -996,11 +1087,10 @@ def get_all_users(ratings):
     return sorted({r["user_id"] for r in ratings})
 
 
-def recommend_content_based(movie_id, movies, top_n=5, min_score=4.0):
+def recommend_content_based(movie_id, movies, top_n=5, min_score=4.0, weights=None):
     """Compatibility wrapper using RecommendationEngine."""
     engine = RecommendationEngine(movies, [])
-    # Convert min_score from 1-10 to engine's expected scale if needed
-    return engine.recommend_content_based(int(movie_id), top_n=top_n, min_score=min_score)
+    return engine.recommend_content_based(int(movie_id), top_n=top_n, min_score=min_score, weights=weights)
 
 
 def recommend_collaborative(user_id, movies, ratings, top_n=5):

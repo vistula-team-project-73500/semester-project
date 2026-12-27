@@ -212,21 +212,29 @@ def api_users():
 def api_recommend_content(movie_id):
     movies = _get_movies()
     if movie_id not in movies:
-        return jsonify({"error": f"Movie ID {movie_id} not found"}), 404
+        return jsonify({"error": "Movie not found"}), 404
+
     top_n = request.args.get("top_n", default=10, type=int)
-    min_score = request.args.get("min_score", default=3.0, type=float)
+    min_score = request.args.get("min_score", default=4.0, type=float)
+    preset = (request.args.get("preset") or "balanced").strip().lower()
     top_n = max(1, min(top_n, 20))
-    try:
-        recs = recommend_content_based(movie_id, movies, top_n=top_n, min_score=min_score)
-        return jsonify({
-            "method": "content_based",
-            "based_on_movie_id": movie_id,
-            "based_on_title": movies[movie_id]["title"],
-            "recommendations": recs,
-            "total_available": len(movies),
-        })
-    except Exception as e:
-        return jsonify({"error": str(e)}), 500
+    min_score = max(0.0, min(min_score, 10.0))
+
+    presets = {
+        "balanced": {"vibe": 0.40, "plot": 0.30, "genre": 0.15, "creator": 0.15},
+        "vibe": {"vibe": 0.70, "plot": 0.10, "genre": 0.10, "creator": 0.10},
+        "plot": {"vibe": 0.10, "plot": 0.70, "genre": 0.10, "creator": 0.10},
+        "creator": {"vibe": 0.10, "plot": 0.10, "genre": 0.20, "creator": 0.60},
+    }
+    weights = presets.get(preset, presets["balanced"])
+
+    recs = recommend_content_based(movie_id, movies, top_n=top_n, min_score=min_score, weights=weights)
+    return jsonify({
+        "movie": movies[movie_id],
+        "preset": preset,
+        "weights": weights,
+        "recommendations": recs
+    })
 
 
 @app.get("/api/recommend/collaborative/<int:user_id>")
