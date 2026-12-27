@@ -43,7 +43,7 @@ const localRatings = [
 
 let moviesById = { ...localMovies };
 let ratings = [...localRatings];
-let watchlistIds = new Set(JSON.parse(localStorage.getItem('watchlist') || '[]'));
+let watchlistIds = new Set();
 let authToken = localStorage.getItem('authToken') || '';
 let currentUser = null;
 
@@ -59,7 +59,11 @@ const statUsers = document.getElementById('statUsers');
 function authHeaders() {
   return authToken ? { 'Authorization': `Bearer ${authToken}`, 'Content-Type': 'application/json' } : { 'Content-Type': 'application/json' };
 }
-function saveWatchlistLocal() { localStorage.setItem('watchlist', JSON.stringify([...watchlistIds])); }
+function saveWatchlistLocal() {
+  // only persist guest watchlist when not logged in
+  if (!authToken) localStorage.setItem('watchlist', JSON.stringify([...watchlistIds]));
+  else localStorage.removeItem('watchlist');
+}
 function openAuthModal(mode='register') {
   const m = document.getElementById('authModal');
   if (!m) return;
@@ -122,29 +126,34 @@ function bindWatchButtons(scope=document) {
   scope.querySelectorAll('[data-watch-id]').forEach(btn => {
     btn.onclick = async () => {
       const id = Number(btn.getAttribute('data-watch-id'));
+      if (!authToken) {
+        openAuthModal('login');
+        const ms = document.getElementById('authModalStatus');
+        if (ms) ms.textContent = 'Please log in to save movies to your watchlist.';
+        return;
+      }
       const adding = !watchlistIds.has(id);
-      if (authToken) {
-        try {
-          const res = await fetch(adding ? '/api/watchlist' : `/api/watchlist/${id}`, {
-            method: adding ? 'POST' : 'DELETE',
-            headers: authHeaders(),
-            body: adding ? JSON.stringify({ movie_id: id }) : undefined
-          });
-          if (res.ok) {
-            const data = await res.json();
-            watchlistIds = new Set((data.watchlist || []).map(Number));
-            saveWatchlistLocal();
-          } else {
-            // fallback local
-            if (adding) watchlistIds.add(id); else watchlistIds.delete(id); saveWatchlistLocal();
-          }
-        } catch { if (adding) watchlistIds.add(id); else watchlistIds.delete(id); saveWatchlistLocal(); }
-      } else {
-        if (adding) watchlistIds.add(id); else watchlistIds.delete(id); saveWatchlistLocal();
+      try {
+        const res = await fetch(adding ? '/api/watchlist' : `/api/watchlist/${id}`, {
+          method: adding ? 'POST' : 'DELETE',
+          headers: authHeaders(),
+          body: adding ? JSON.stringify({ movie_id: id }) : undefined
+        });
+        if (res.ok) {
+          const data = await res.json();
+          watchlistIds = new Set((data.watchlist || []).map(Number));
+        } else if (res.status === 401) {
+          setAuth('', null);
+          watchlistIds = new Set();
+          openAuthModal('login');
+          return;
+        }
+      } catch (e) {
+        console.error(e);
       }
       refreshAllCards();
-      loadWatchlist();
-      loadPersonal();
+      await loadWatchlist();
+      await loadPersonal();
     };
   });
 }
@@ -285,14 +294,17 @@ async function loadWatchlist() {
   if (authToken) {
     try {
       const data = await fetchJson('/api/watchlist', { headers: authHeaders() });
-      watchlistIds = new Set((data.watchlist || []).map(Number)); saveWatchlistLocal();
+      watchlistIds = new Set((data.watchlist || []).map(Number));
       renderMovies(target, (data.items || []).map(m => ({...m, reason: 'Saved to your watchlist', score: m.score || 8.0})), 'Watchlist');
       renderAuthState();
       return;
-    } catch { /* fall back local */ }
+    } catch {
+      // if session is invalid, clear it
+      setAuth('', null);
+    }
   }
-  const items = [...watchlistIds].map(id => moviesById[id]).filter(Boolean).map(m => ({...m, reason:'Saved locally (log in to sync)', score:8.0}));
-  renderMovies(target, items, 'Watchlist');
+  watchlistIds = new Set();
+  target.innerHTML = '<div class="reason">Log in to see your saved watchlist.</div>';
   renderAuthState();
 }
 
@@ -344,9 +356,11 @@ async function login() {
 }
 async function logout() {
   setAuth('', null);
-  watchlistIds = new Set(JSON.parse(localStorage.getItem('watchlist') || '[]'));
+  watchlistIds = new Set();
+  localStorage.removeItem('watchlist');
   renderAuthState();
-  await loadWatchlist(); await loadPersonal();
+  await loadWatchlist();
+  await loadPersonal();
 }
 
 async function restoreSession() {
@@ -356,9 +370,10 @@ async function restoreSession() {
     currentUser = data.user;
     setAuth(authToken, currentUser);
     watchlistIds = new Set((data.user.watchlist || []).map(Number));
-    saveWatchlistLocal();
   } catch {
-    // keep local mode
+    // invalid/expired session
+    setAuth('', null);
+    watchlistIds = new Set();
   }
 }
 
