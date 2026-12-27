@@ -52,7 +52,7 @@ INSERT INTO movies (id, title, genres, poster_url, description) OVERRIDING SYSTE
 (14,'The Hangover','Comedy','images/the-hangover.jpg','Three friends retrace a wild bachelor party in Las Vegas to find the missing groom before the wedding.'),
 (15,'Superbad','Comedy','images/superbad.jpg','Two mismatched detectives team up to solve a case that becomes an unlikely friendship.'),
 (16,'Interstellar','Sci-Fi|Drama|Adventure','images/interstellar.jpg','A former pilot leads a mission through a wormhole to find a new home for humanity as Earth fades.'),
-(17,'The Godfather','Crime|Drama','https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?w=500&auto=format&fit=crop','The aging patriarch of an organized crime dynasty transfers control to his reluctant son.'),
+(17,'The Godfather','Crime|Drama','images/the-godfather.jpg','The aging patriarch of an organized crime dynasty transfers control to his reluctant son.'),
 (18,'Pulp Fiction','Crime|Drama|Thriller','https://images.unsplash.com/photo-1594909122845-11baa439b7bf?w=500&auto=format&fit=crop','Interwoven crime stories in Los Angeles unfold with dark humor, violence, and unforgettable dialogue.'),
 (19,'Forrest Gump','Drama|Romance','https://images.unsplash.com/photo-1524985069026-dd778a71c7b4?w=500&auto=format&fit=crop','A kind-hearted man witnesses historic moments while pursuing his lifelong love, Jenny.'),
 (20,'The Shawshank Redemption','Drama','https://images.unsplash.com/photo-1478720568477-152d9b164e26?w=500&auto=format&fit=crop','A banker sentenced for a crime he didn''t commit forms a deep friendship and plans hope behind bars.'),
