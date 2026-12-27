@@ -225,10 +225,12 @@ def api_recommend_content(movie_id):
         "vibe": {"vibe": 0.70, "plot": 0.10, "genre": 0.10, "creator": 0.10},
         "plot": {"vibe": 0.10, "plot": 0.70, "genre": 0.10, "creator": 0.10},
         "creator": {"vibe": 0.10, "plot": 0.10, "genre": 0.20, "creator": 0.60},
+        "unusual": {"vibe": 0.35, "plot": 0.35, "genre": 0.10, "creator": 0.20},
     }
     weights = presets.get(preset, presets["balanced"])
+    effective_min_score = 2.5 if preset == "unusual" else min_score
 
-    recs = recommend_content_based(movie_id, movies, top_n=top_n, min_score=min_score, weights=weights)
+    recs = recommend_content_based(movie_id, movies, top_n=top_n, min_score=effective_min_score, weights=weights)
     return jsonify({
         "movie": movies[movie_id],
         "preset": preset,
@@ -254,6 +256,52 @@ def api_recommend_collaborative(user_id):
     except Exception as e:
         return jsonify({"error": str(e)}), 500
 
+
+
+@app.get("/api/recommend/blend")
+def api_recommend_blend():
+    movies = _get_movies()
+    a = request.args.get("movie_a", type=int)
+    b = request.args.get("movie_b", type=int)
+    top_n = request.args.get("top_n", default=10, type=int)
+    preset = (request.args.get("preset") or "balanced").strip().lower()
+    if not a or not b or a not in movies or b not in movies:
+        return jsonify({"error": "movie_a and movie_b are required and must exist"}), 400
+    top_n = max(1, min(top_n, 20))
+    presets = {
+        "balanced": {"vibe": 0.40, "plot": 0.30, "genre": 0.15, "creator": 0.15},
+        "vibe": {"vibe": 0.70, "plot": 0.10, "genre": 0.10, "creator": 0.10},
+        "plot": {"vibe": 0.10, "plot": 0.70, "genre": 0.10, "creator": 0.10},
+        "creator": {"vibe": 0.10, "plot": 0.10, "genre": 0.20, "creator": 0.60},
+        "unusual": {"vibe": 0.35, "plot": 0.35, "genre": 0.10, "creator": 0.20},
+    }
+    weights = presets.get(preset, presets["balanced"])
+    recs_a = recommend_content_based(a, movies, top_n=30, min_score=0.0, weights=weights)
+    recs_b = recommend_content_based(b, movies, top_n=30, min_score=0.0, weights=weights)
+    map_a = {r['movie_id']: r for r in recs_a}
+    map_b = {r['movie_id']: r for r in recs_b}
+    ids = set(map_a.keys()) | set(map_b.keys())
+    blended = []
+    for mid in ids:
+        if mid == a or mid == b:
+            continue
+        ra = map_a.get(mid, {}).get('score', 0)
+        rb = map_b.get(mid, {}).get('score', 0)
+        # reward movies that match BOTH
+        score = (0.45 * ra) + (0.45 * rb) + (0.25 * min(ra, rb))
+        m = movies.get(mid)
+        if not m:
+            continue
+        reason = f"Blend of '{movies[a]['title']}' and '{movies[b]['title']}'"
+        if ra > 0 and rb > 0:
+            reason += " (matches both)"
+        elif ra > rb:
+            reason += f" (closer to {movies[a]['title']})"
+        else:
+            reason += f" (closer to {movies[b]['title']})"
+        blended.append({**m, "score": round(min(10.0, score), 1), "reason": reason, "match_a": ra, "match_b": rb})
+    blended.sort(key=lambda x: (-x['score'], x['title'].lower()))
+    return jsonify({"movie_a": movies[a], "movie_b": movies[b], "preset": preset, "recommendations": blended[:top_n]})
 
 @app.get("/api/recommend/hybrid/<int:user_id>")
 def api_recommend_hybrid(user_id):
