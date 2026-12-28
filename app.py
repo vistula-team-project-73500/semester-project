@@ -267,6 +267,35 @@ def api_tmdb_popular():
         return jsonify({"results": [], "error": str(e)}), 500
 
 
+
+@app.get("/api/tmdb/catalog")
+def api_tmdb_catalog():
+    if not TMDB_API_KEY:
+        return jsonify({"sections": [], "error": "TMDB_API_KEY is not configured on the server."}), 400
+    try:
+        # small curated genre set
+        genres = [
+            ("Popular", None),
+            ("Action", 28),
+            ("Comedy", 35),
+            ("Drama", 18),
+            ("Horror", 27),
+            ("Romance", 10749),
+            ("Sci-Fi", 878),
+            ("Animation", 16),
+        ]
+        sections = []
+        for name, gid in genres:
+            if gid is None:
+                data = _tmdb_get("/movie/popular", {"page": 1})
+            else:
+                data = _tmdb_get("/discover/movie", {"with_genres": gid, "sort_by":"popularity.desc", "page": 1, "include_adult":"false"})
+            items = [_tmdb_card(m) for m in (data.get("results") or [])[:12]]
+            sections.append({"name": name, "results": items})
+        return jsonify({"sections": sections})
+    except Exception as e:
+        return jsonify({"sections": [], "error": str(e)}), 500
+
 @app.get("/api/tmdb/movie/<int:tmdb_id>")
 def api_tmdb_movie(tmdb_id):
     if not TMDB_API_KEY:
@@ -300,31 +329,46 @@ def api_tmdb_recommend(tmdb_id):
             seen.add(m["id"]); uniq.append(m)
 
         seed_genres = set(seed.get("genres", []))
+        seed_genre_ids = set()
+        genre_name_to_id = {"Action":28,"Adventure":12,"Animation":16,"Comedy":35,"Crime":80,"Documentary":99,"Drama":18,"Family":10751,"Fantasy":14,"History":36,"Horror":27,"Music":10402,"Mystery":9648,"Romance":10749,"Science Fiction":878,"Sci-Fi":878,"TV Movie":10770,"Thriller":53,"War":10752,"Western":37}
+        for g in seed_genres:
+            if g in genre_name_to_id: seed_genre_ids.add(genre_name_to_id[g])
         seed_kw = set([k.lower() for k in seed.get("keywords", [])])
         seed_title_words = set([w for w in ''.join(ch if ch.isalnum() else ' ' for ch in (seed.get("title") or "").lower()).split() if len(w) > 2])
 
         scored = []
         for m in uniq:
             card = _tmdb_card(m)
-            # need genre names from genre_ids? TMDB list gives genre_ids; skip detail fetch for speed
-            genre_ids = m.get("genre_ids") or []
-            # lightweight scoring using overview + title + popularity + vote
+            genre_ids = set(m.get("genre_ids") or [])
+            genre_overlap = len(seed_genre_ids & genre_ids) if seed_genre_ids else 0
             title_words = set([w for w in ''.join(ch if ch.isalnum() else ' ' for ch in (card.get("title") or "").lower()).split() if len(w) > 2])
             overview_words = set([w for w in ''.join(ch if ch.isalnum() else ' ' for ch in (card.get("description") or "").lower()).split() if len(w) > 3])
-            text_score = len(seed_title_words & title_words) * 0.1 + len(seed_kw & overview_words) * 0.15
-            pop = float(m.get("vote_average") or 0) / 10.0
-            base = 0.55 + text_score + (0.15 * pop)
-            # preset nudges
+            kw_overlap = len(seed_kw & overview_words)
+            title_overlap = len(seed_title_words & title_words)
+            vote = float(m.get("vote_average") or 0) / 10.0
+            popularity = min(1.0, float(m.get("popularity") or 0) / 100.0)
+
             if preset == "plot":
-                base += len(seed_kw & overview_words) * 0.1
+                base = 0.25 + (kw_overlap * 0.40) + (title_overlap * 0.10) + (vote * 0.10) + (genre_overlap * 0.05)
+                reason = "Similar plot/themes"
             elif preset == "vibe":
-                base += 0.05
-            card["score"] = round(max(1.0, min(10.0, 4.5 + base * 4.5)), 1)
-            card["reason"] = "Similar TMDB recommendation"
-            if seed_genres:
-                card["reason"] = f"Similar to {seed.get('title')}"
+                base = 0.20 + (genre_overlap * 0.35) + (vote * 0.20) + (popularity * 0.10) + (kw_overlap * 0.05)
+                reason = "Similar vibe/genre"
+            elif preset == "creator":
+                # without extra credits fetch, bias toward same-era/popular picks and keep TMDB relevance
+                base = 0.30 + (vote * 0.25) + (popularity * 0.20) + (genre_overlap * 0.10)
+                reason = "Similar style/popular match"
+            elif preset == "unusual":
+                base = 0.35 + (kw_overlap * 0.25) + (genre_overlap * 0.05) + (vote * 0.15) - (popularity * 0.20)
+                reason = "More unusual pick"
+            else: # balanced
+                base = 0.30 + (kw_overlap * 0.20) + (genre_overlap * 0.20) + (title_overlap * 0.05) + (vote * 0.15) + (popularity * 0.05)
+                reason = f"Similar to {seed.get('title')}"
+
+            card["score"] = round(max(1.0, min(10.0, 3.0 + base * 7.0)), 1)
+            card["reason"] = reason
             scored.append(card)
-        scored.sort(key=lambda x: (-x.get("score",0), -(float(x.get("year") or 0))))
+        scored.sort(key=lambda x: (-x.get("score",0), -x.get("vote_average",0), -x.get("popularity",0)))
         return jsonify({"movie": seed, "preset": preset, "recommendations": scored[:top_n], "source": "tmdb"})
     except Exception as e:
         return jsonify({"error": str(e)}), 500

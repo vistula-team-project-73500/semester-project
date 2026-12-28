@@ -202,18 +202,45 @@ async function loadMovies() {
     tmdbMode = !!(health && health.tmdb_configured);
   } catch { tmdbMode = false; }
   if (tmdbMode) {
-    try { const data = await fetchJson('/api/tmdb/popular'); movies = data.results || []; } catch { movies = []; }
+    try {
+      const data = await fetchJson('/api/tmdb/catalog');
+      const sections = data.sections || [];
+      movies = sections.flatMap(s => s.results || []);
+      renderCatalogSections(sections);
+    } catch {
+      try { const data = await fetchJson('/api/tmdb/popular'); movies = data.results || []; renderCatalog(); } catch { movies = []; renderCatalog(); }
+    }
   } else {
     try { const data = await fetchJson('/api/movies'); movies = data.movies || []; } catch { movies = []; }
+    renderCatalog();
   }
   moviesById = {}; movies.forEach(m => { moviesById[m.movie_id] = m; if(m.tmdb_id) moviesById[m.tmdb_id]=m; });
-  renderCatalog(); populateBlendSelects();
+  populateBlendSelects();
 }
 function renderCatalog() {
+  catalogEl.className = 'hscroll';
+  if (!movies.length) { catalogEl.innerHTML = '<div class="muted">No movies loaded.</div>'; return; }
   catalogEl.innerHTML = movies.map(m => `
-    <div class="mini" data-movie-id="${m.movie_id}">
+    <div class="mini" data-movie-id="${m.movie_id || m.tmdb_id}">
       <div class="poster-wrap"><img class="poster" src="${esc(posterUrl(m))}" alt="${esc(m.title)}" loading="lazy" onerror="this.onerror=null;this.src='https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?w=500&auto=format&fit=crop';"></div>
       <div class="mini-body"><h4>${esc(m.title)}</h4><p>${esc((m.genres||[]).slice(0,2).join(', '))}</p></div>
+    </div>`).join('');
+  catalogEl.querySelectorAll('[data-movie-id]').forEach(el => el.addEventListener('click', () => selectMovie(Number(el.getAttribute('data-movie-id')))));
+}
+
+function renderCatalogSections(sections) {
+  if (!sections || !sections.length) { renderCatalog(); return; }
+  catalogEl.className = '';
+  catalogEl.innerHTML = sections.map(sec => `
+    <div style="min-width:100%;margin-bottom:18px">
+      <h3 style="margin:0 0 10px;font-size:20px">${esc(sec.name)}</h3>
+      <div class="hscroll">
+        ${(sec.results||[]).map(m => `
+          <div class="mini" data-movie-id="${m.movie_id || m.tmdb_id}">
+            <div class="poster-wrap"><img class="poster" src="${esc(posterUrl(m))}" alt="${esc(m.title)}" loading="lazy" onerror="this.onerror=null;this.src='https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?w=500&auto=format&fit=crop';"></div>
+            <div class="mini-body"><h4>${esc(m.title)}</h4><p>${esc((m.genres||[]).slice(0,2).join(', '))}</p></div>
+          </div>`).join('')}
+      </div>
     </div>`).join('');
   catalogEl.querySelectorAll('[data-movie-id]').forEach(el => el.addEventListener('click', () => selectMovie(Number(el.getAttribute('data-movie-id')))));
 }
@@ -222,18 +249,15 @@ function populateBlendSelects() {
   blendA.innerHTML = opts; blendB.innerHTML = opts;
   if (movies[1]) blendB.value = String(movies[1].movie_id);
 }
+let lastSuggestions = [];
 function showSuggestions(list) {
-  if (!list.length) { suggestions.style.display='none'; suggestions.innerHTML=''; return; }
-  suggestions.innerHTML = list.slice(0,8).map(m => `
-    <div class="suggestion" data-id="${m.movie_id}">
-      <div><strong>${esc(m.title)}</strong></div><small>${esc((m.genres||[]).join(', '))}</small>
+  lastSuggestions = list.slice(0,8);
+  if (!lastSuggestions.length) { suggestions.style.display='none'; suggestions.innerHTML=''; return; }
+  suggestions.innerHTML = lastSuggestions.map(m => `
+    <div class="suggestion" data-id="${m.tmdb_id || m.movie_id}">
+      <div><strong>${esc(m.title)}</strong></div><small>${esc((m.genres||[]).join(', '))}${m.year ? ` • ${esc(m.year)}` : ''}</small>
     </div>`).join('');
   suggestions.style.display='block';
-  suggestions.querySelectorAll('.suggestion').forEach(el => el.addEventListener('click', () => {
-    const id = Number(el.getAttribute('data-id'));
-    const m = list.find(x => (x.tmdb_id||x.movie_id) === id);
-    selectMovie(id, m);
-  }));
 }
 async function filterMovies(query) {
   const q = query.trim().toLowerCase(); if (!q) return [];
@@ -314,6 +338,14 @@ function wire() {
   searchInput.addEventListener('input', async () => showSuggestions(await filterMovies(searchInput.value)));
   searchInput.addEventListener('focus', async () => showSuggestions(await filterMovies(searchInput.value)));
   document.addEventListener('click', (e) => { if (!e.target.closest('.search-wrap')) suggestions.style.display='none'; });
+  suggestions.addEventListener('mousedown', (e) => {
+    const item = e.target.closest('.suggestion');
+    if (!item) return;
+    e.preventDefault();
+    const id = Number(item.getAttribute('data-id'));
+    const m = lastSuggestions.find(x => Number(x.tmdb_id||x.movie_id) === id);
+    selectMovie(id, m);
+  });
   searchInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); handleSearch(); } });
   document.getElementById('searchBtn').addEventListener('click', handleSearch);
   document.querySelectorAll('[data-preset]').forEach(btn => {
@@ -352,7 +384,11 @@ function routeFromHash() {
 }
 function openMoviePage(movieId) {
   selectedMovieId = movieId;
-  location.hash = '#movie';
+  if (location.hash === '#movie') {
+    showPage('movie');
+  } else {
+    location.hash = '#movie';
+  }
 }
 
 function renderWatchlistPage() {
