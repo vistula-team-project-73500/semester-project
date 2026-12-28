@@ -144,9 +144,25 @@
 
     <div class="section-title">
       <h2>Browse the catalog</h2>
-      <p>Scroll through movies in the database.</p>
+      <p>Browse by category, genre, year, and more.</p>
     </div>
     <section class="panel">
+      <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:14px" id="catalogFilters">
+        <select id="filterGenre"><option value="">All genres</option></select>
+        <input id="filterYear" type="number" min="1900" max="2030" placeholder="Year (e.g. 2024)" />
+        <select id="filterSort">
+          <option value="popularity.desc">Most popular</option>
+          <option value="vote_average.desc">Top rated</option>
+          <option value="primary_release_date.desc">Newest</option>
+          <option value="primary_release_date.asc">Oldest</option>
+          <option value="revenue.desc">Highest revenue</option>
+        </select>
+        <div style="display:flex;gap:8px">
+          <button class="btn" id="applyFiltersBtn" style="flex:1">Apply filters</button>
+          <button class="btn ghost" id="resetFiltersBtn" style="flex:1">Reset</button>
+        </div>
+      </div>
+      <div class="muted" id="catalogFilterStatus" style="margin-bottom:10px"></div>
       <div id="catalogScroll"></div>
     </section>
 

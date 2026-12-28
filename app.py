@@ -268,6 +268,44 @@ def api_tmdb_popular():
 
 
 
+@app.get("/api/tmdb/genres")
+def api_tmdb_genres():
+    if not TMDB_API_KEY:
+        return jsonify({"genres": [], "error": "TMDB_API_KEY is not configured on the server."}), 400
+    try:
+        data = _tmdb_get("/genre/movie/list", {"language": "en-US"})
+        return jsonify({"genres": data.get("genres", [])})
+    except Exception as e:
+        return jsonify({"genres": [], "error": str(e)}), 500
+
+
+@app.get("/api/tmdb/discover")
+def api_tmdb_discover():
+    if not TMDB_API_KEY:
+        return jsonify({"results": [], "error": "TMDB_API_KEY is not configured on the server."}), 400
+    genre = request.args.get("genre", "").strip()
+    year = request.args.get("year", "").strip()
+    sort_by = request.args.get("sort_by", "popularity.desc").strip() or "popularity.desc"
+    page = request.args.get("page", "1").strip() or "1"
+    # whitelist sort options
+    allowed_sorts = {"popularity.desc","popularity.asc","vote_average.desc","vote_average.asc","primary_release_date.desc","primary_release_date.asc","revenue.desc"}
+    if sort_by not in allowed_sorts:
+        sort_by = "popularity.desc"
+    params = {"include_adult": "false", "include_video": "false", "language": "en-US", "page": page, "sort_by": sort_by}
+    if genre:
+        params["with_genres"] = genre
+    if year:
+        # support year or decade like 1990s? keep simple numeric year
+        if len(year) == 4 and year.isdigit():
+            params["primary_release_year"] = year
+    try:
+        data = _tmdb_get("/discover/movie", params)
+        results = [_tmdb_card(m) for m in (data.get("results") or [])]
+        return jsonify({"results": results, "page": data.get("page", 1), "total_pages": data.get("total_pages", 1)})
+    except Exception as e:
+        return jsonify({"results": [], "error": str(e)}), 500
+
+
 @app.get("/api/tmdb/catalog")
 def api_tmdb_catalog():
     if not TMDB_API_KEY:
@@ -557,6 +595,7 @@ def _tmdb_card(m):
         "movie_id": m.get("id"),  # use tmdb id in TMDB mode
         "title": m.get("title") or m.get("name") or "Untitled",
         "genres": [g.get("name") for g in m.get("genres", [])] if isinstance(m.get("genres"), list) and m.get("genres") and isinstance(m.get("genres")[0], dict) else (m.get("genre_names") or []),
+        "genre_ids": m.get("genre_ids") or [],
         "poster_url": (TMDB_IMG + m["poster_path"]) if m.get("poster_path") else "",
         "description": (m.get("overview") or "")[:300],
         "year": (m.get("release_date") or "")[:4],

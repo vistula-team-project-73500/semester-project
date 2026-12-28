@@ -7,6 +7,7 @@ let watchlistIds = new Set();
 let authToken = localStorage.getItem('authToken') || '';
 let currentUser = null;
 let tmdbMode = false;
+let tmdbGenreMap = {};
 
 const WATCHLIST_KEY = 'moviemind_watchlist';
 function loadLocalWatchlist() {
@@ -242,19 +243,78 @@ async function restoreSession() {
   }
 }
 
+function enrichGenres(movie) {
+  if (!movie) return movie;
+  if ((!movie.genres || !movie.genres.length) && movie.genre_ids && movie.genre_ids.length) {
+    movie.genres = movie.genre_ids.map(id => tmdbGenreMap[id]).filter(Boolean);
+  }
+  return movie;
+}
+
+async function loadTmdbGenres() {
+  const sel = document.getElementById('filterGenre');
+  if (!sel) return;
+  if (!tmdbMode) { sel.innerHTML = '<option value="">All genres (TMDB off)</option>'; return; }
+  try {
+    const data = await fetchJson('/api/tmdb/genres');
+    const genres = data.genres || [];
+    tmdbGenreMap = {};
+    genres.forEach(g => { tmdbGenreMap[g.id] = g.name; });
+    sel.innerHTML = '<option value="">All genres</option>' + genres.map(g => `<option value="${g.id}">${esc(g.name)}</option>`).join('');
+  } catch {
+    sel.innerHTML = '<option value="">All genres</option>';
+  }
+}
+
+async function applyCatalogFilters() {
+  const statusEl = document.getElementById('catalogFilterStatus');
+  if (!tmdbMode) { if (statusEl) statusEl.textContent = 'Filters require TMDB mode on the server.'; return; }
+  const genre = document.getElementById('filterGenre').value;
+  const year = document.getElementById('filterYear').value.trim();
+  const sort_by = document.getElementById('filterSort').value;
+  const params = new URLSearchParams();
+  if (genre) params.set('genre', genre);
+  if (year) params.set('year', year);
+  if (sort_by) params.set('sort_by', sort_by);
+  if (statusEl) statusEl.textContent = 'Loading filtered movies...';
+  try {
+    const data = await fetchJson(`/api/tmdb/discover?${params.toString()}`);
+    const results = (data.results || []).map(enrichGenres);
+    // merge into known movies
+    results.forEach(m => { moviesById[m.movie_id || m.tmdb_id] = m; if (m.tmdb_id) moviesById[m.tmdb_id]=m; });
+    movies = results.length ? results : movies;
+    catalogEl.className = 'hscroll';
+    if (!results.length) {
+      catalogEl.innerHTML = '<div class="muted">No movies found for these filters.</div>';
+    } else {
+      catalogEl.innerHTML = results.map(m => `
+        <div class="mini" data-movie-id="${m.movie_id || m.tmdb_id}">
+          <div class="poster-wrap"><img class="poster" src="${esc(posterUrl(m))}" alt="${esc(m.title)}" loading="lazy" onerror="this.onerror=null;this.src='https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?w=500&auto=format&fit=crop';"></div>
+          <div class="mini-body"><h4>${esc(m.title)}</h4><p>${esc((m.genres||[]).slice(0,2).join(', '))}${m.year ? ' • ' + esc(m.year) : ''}</p></div>
+        </div>`).join('');
+      catalogEl.querySelectorAll('[data-movie-id]').forEach(el => el.addEventListener('click', () => selectMovie(Number(el.getAttribute('data-movie-id')))));
+    }
+    if (statusEl) statusEl.textContent = `Showing ${results.length} movies${genre ? '' : ''}${year ? ' from ' + year : ''}.`;
+    populateBlendSelects();
+  } catch (e) {
+    if (statusEl) statusEl.textContent = 'Could not load filtered movies.';
+  }
+}
+
 async function loadMovies() {
   try {
     const health = await fetchJson('/api/health').catch(()=>null);
     tmdbMode = !!(health && health.tmdb_configured);
   } catch { tmdbMode = false; }
+  await loadTmdbGenres();
   if (tmdbMode) {
     try {
       const data = await fetchJson('/api/tmdb/catalog');
-      const sections = data.sections || [];
+      const sections = (data.sections || []).map(s => ({...s, results: (s.results||[]).map(enrichGenres)}));
       movies = sections.flatMap(s => s.results || []);
       renderCatalogSections(sections);
     } catch {
-      try { const data = await fetchJson('/api/tmdb/popular'); movies = data.results || []; renderCatalog(); } catch { movies = []; renderCatalog(); }
+      try { const data = await fetchJson('/api/tmdb/popular'); movies = (data.results || []).map(enrichGenres); renderCatalog(); } catch { movies = []; renderCatalog(); }
     }
   } else {
     try { const data = await fetchJson('/api/movies'); movies = data.movies || []; } catch { movies = []; }
@@ -416,6 +476,18 @@ function wire() {
   document.querySelectorAll('[data-route]').forEach(btn => btn.addEventListener('click', () => { location.hash = '#' + btn.getAttribute('data-route'); }));
   const saveSettingsBtn = document.getElementById('saveSettingsBtn');
   if (saveSettingsBtn) saveSettingsBtn.addEventListener('click', saveSettings);
+  const applyFiltersBtn = document.getElementById('applyFiltersBtn');
+  if (applyFiltersBtn) applyFiltersBtn.addEventListener('click', applyCatalogFilters);
+  const resetFiltersBtn = document.getElementById('resetFiltersBtn');
+  if (resetFiltersBtn) resetFiltersBtn.addEventListener('click', async () => {
+    document.getElementById('filterGenre').value = '';
+    document.getElementById('filterYear').value = '';
+    document.getElementById('filterSort').value = 'popularity.desc';
+    const statusEl = document.getElementById('catalogFilterStatus'); if (statusEl) statusEl.textContent = '';
+    await loadMovies();
+  });
+  const filterYear = document.getElementById('filterYear');
+  if (filterYear) filterYear.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); applyCatalogFilters(); } });
 }
 
 
