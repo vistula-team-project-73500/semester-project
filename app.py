@@ -374,39 +374,73 @@ def api_tmdb_recommend(tmdb_id):
         seed_kw = set([k.lower() for k in seed.get("keywords", [])])
         seed_title_words = set([w for w in ''.join(ch if ch.isalnum() else ' ' for ch in (seed.get("title") or "").lower()).split() if len(w) > 2])
 
+        # explicit weights per preset (sum ~= 1.0 for main signals)
+        preset_weights = {
+            "balanced": {"genre": 0.30, "keywords": 0.20, "title": 0.05, "rating": 0.25, "popularity": 0.10, "quality_penalty": 0.10},
+            "plot":     {"genre": 0.15, "keywords": 0.40, "title": 0.10, "rating": 0.20, "popularity": 0.05, "quality_penalty": 0.10},
+            "vibe":     {"genre": 0.40, "keywords": 0.10, "title": 0.00, "rating": 0.20, "popularity": 0.20, "quality_penalty": 0.10},
+            "creator":  {"genre": 0.20, "keywords": 0.05, "title": 0.05, "rating": 0.30, "popularity": 0.30, "quality_penalty": 0.10},
+            "unusual":  {"genre": 0.15, "keywords": 0.30, "title": 0.05, "rating": 0.25, "popularity": -0.10, "quality_penalty": 0.10},
+        }
+        w = preset_weights.get(preset, preset_weights["balanced"])
+
         scored = []
         for m in uniq:
             card = _tmdb_card(m)
             genre_ids = set(m.get("genre_ids") or [])
             genre_overlap = len(seed_genre_ids & genre_ids) if seed_genre_ids else 0
+            genre_score = min(1.0, genre_overlap / max(1, min(len(seed_genre_ids), 3))) if seed_genre_ids else 0.3
+
             title_words = set([w for w in ''.join(ch if ch.isalnum() else ' ' for ch in (card.get("title") or "").lower()).split() if len(w) > 2])
             overview_words = set([w for w in ''.join(ch if ch.isalnum() else ' ' for ch in (card.get("description") or "").lower()).split() if len(w) > 3])
             kw_overlap = len(seed_kw & overview_words)
             title_overlap = len(seed_title_words & title_words)
-            vote = float(m.get("vote_average") or 0) / 10.0
+
+            keyword_score = min(1.0, kw_overlap / 4.0)
+            title_score = min(1.0, title_overlap / 2.0)
+
+            vote_avg = float(m.get("vote_average") or 0)
+            vote_count = float(m.get("vote_count") or 0)
+            rating_score = max(0.0, min(1.0, (vote_avg - 4.0) / 5.0))  # 4.0->0, 9.0->1
             popularity = min(1.0, float(m.get("popularity") or 0) / 100.0)
 
-            if preset == "plot":
-                base = 0.25 + (kw_overlap * 0.40) + (title_overlap * 0.10) + (vote * 0.10) + (genre_overlap * 0.05)
-                reason = "Similar plot/themes"
-            elif preset == "vibe":
-                base = 0.20 + (genre_overlap * 0.35) + (vote * 0.20) + (popularity * 0.10) + (kw_overlap * 0.05)
-                reason = "Similar vibe/genre"
-            elif preset == "creator":
-                # without extra credits fetch, bias toward same-era/popular picks and keep TMDB relevance
-                base = 0.30 + (vote * 0.25) + (popularity * 0.20) + (genre_overlap * 0.10)
-                reason = "Similar style/popular match"
-            elif preset == "unusual":
-                base = 0.35 + (kw_overlap * 0.25) + (genre_overlap * 0.05) + (vote * 0.15) - (popularity * 0.20)
-                reason = "More unusual pick"
-            else: # balanced
-                base = 0.30 + (kw_overlap * 0.20) + (genre_overlap * 0.20) + (title_overlap * 0.05) + (vote * 0.15) + (popularity * 0.05)
-                reason = f"Similar to {seed.get('title')}"
+            # quality penalty for weakly rated / low-confidence movies
+            quality = 1.0
+            if vote_avg and vote_avg < 5.5:
+                quality -= 0.35
+            if vote_avg and vote_avg < 4.5:
+                quality -= 0.25
+            if vote_count < 50:
+                quality -= 0.10
+            quality = max(0.2, min(1.0, quality))
 
-            card["score"] = round(max(1.0, min(10.0, 3.0 + base * 7.0)), 1)
-            card["reason"] = reason
+            base = (
+                (genre_score * w["genre"]) +
+                (keyword_score * w["keywords"]) +
+                (title_score * w["title"]) +
+                (rating_score * w["rating"]) +
+                (popularity * w["popularity"]) +
+                (quality * w["quality_penalty"])
+            )
+            # normalize to 0..10 with less inflation
+            final_score = max(1.0, min(9.7, (base * 9.5)))
+            # extra guard: clearly bad movies cannot look like perfect matches
+            if vote_avg and vote_avg < 5.0:
+                final_score = min(final_score, 5.8)
+            if vote_avg and vote_avg < 4.0:
+                final_score = min(final_score, 4.2)
+
+            reasons = {
+                "plot": "Similar plot/themes",
+                "vibe": "Similar vibe/genre",
+                "creator": "Similar style/popular match",
+                "unusual": "More unusual pick",
+                "balanced": f"Similar to {seed.get('title')}"
+            }
+            card["score"] = round(final_score, 1)
+            card["reason"] = reasons.get(preset, reasons["balanced"])
             scored.append(card)
-        scored.sort(key=lambda x: (-x.get("score",0), -x.get("vote_average",0), -x.get("popularity",0)))
+        scored.sort(key=lambda x: (-x.get("score",0), -(float(x.get("vote_average") or 0)), -(float(x.get("popularity") or 0))))
         return jsonify({"movie": seed, "preset": preset, "recommendations": scored[:top_n], "source": "tmdb"})
     except Exception as e:
         return jsonify({"error": str(e)}), 500
