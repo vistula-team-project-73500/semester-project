@@ -323,7 +323,9 @@ function renderSelectedMovie(movie) {
       <div class="poster-wrap"><img class="poster" src="${esc(posterUrl(movie))}" alt="${esc(movie.title)}" onerror="this.onerror=null;this.src='https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?w=500&auto=format&fit=crop';"></div>
       <div>
         <h3 style="margin:0 0 8px;font-size:30px">${esc(movie.title)}</h3>
-        <p class="muted" style="margin:0 0 10px;line-height:1.7">${esc(movie.description || '')}</p>
+        <p class="muted" style="margin:0 0 10px;line-height:1.7;white-space:normal;overflow:visible;">
+          ${esc(movie.description || 'No description available.')}
+        </p>
         <div class="chips">${(movie.genres||[]).map(g=>`<span class="chip">${esc(g)}</span>`).join('')}</div>
         <div style="margin-top:14px"><button class="watch-btn ${inW?'active':''}" data-watch-id="${movie.movie_id}">${inW?'♥ Saved to watchlist':'♡ Add to watchlist'}</button></div>
       </div>
@@ -470,7 +472,9 @@ async function renderMoviePage() {
       <div class="poster-wrap"><img class="poster" src="${esc(posterUrl(movie))}" alt="${esc(movie.title)}" onerror="this.onerror=null;this.src='https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?w=500&auto=format&fit=crop';"></div>
       <div>
         <h3 style="margin:0 0 8px;font-size:30px">${esc(movie.title)}</h3>
-        <p class="muted" style="margin:0 0 10px;line-height:1.7">${esc(movie.description || '')}</p>
+        <p class="muted" style="margin:0 0 10px;line-height:1.7;white-space:normal;overflow:visible;">
+          ${esc(movie.description || 'No description available.')}
+        </p>
         <div class="chips">${(movie.genres||[]).map(g=>`<span class="chip">${esc(g)}</span>`).join('')}</div>
         <div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap">
           <button class="watch-btn ${inW?'active':''}" data-watch-id="${movie.movie_id || movie.tmdb_id}">${inW?'♥ Saved to watchlist':'♡ Add to watchlist'}</button>
