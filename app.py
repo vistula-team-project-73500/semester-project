@@ -142,24 +142,58 @@ def _get_watchlist_ids(user_id):
             pass
     return sorted(list(WATCHLIST.get(user_id, set())))
 
+def _resolve_watchlist_movie_id(movie_id: int) -> int:
+    """Ensure movie exists in DB for watchlist FK; return local movie_id."""
+    mid = int(movie_id)
+    movies = _get_movies()
+    if mid in movies:
+        return mid
+    # If TMDB mode/id, import into DB so FK constraints are satisfied
+    if TMDB_API_KEY:
+        try:
+            imported = _tmdb_import_to_db(mid)
+            if imported and imported.get("movie_id"):
+                return int(imported["movie_id"])
+        except Exception:
+            pass
+    return mid
+
 def _add_watchlist(user_id, movie_id):
+    movie_id = _resolve_watchlist_movie_id(int(movie_id))
     if DB._connected:
         try:
             DB._supabase.table("watchlist").upsert({"user_id": user_id, "movie_id": int(movie_id)}).execute()
             return _get_watchlist_ids(user_id)
-        except Exception:
-            pass
+        except Exception as e:
+            print(f"[watchlist] DB add failed, using memory fallback: {e}")
     WATCHLIST.setdefault(user_id, set()).add(int(movie_id))
-    return sorted(list(WATCHLIST[user_id]))
+    return sorted(list(WATCHLIST.get(user_id, set())))
 
 def _remove_watchlist(user_id, movie_id):
+    mid = int(movie_id)
+    # also try to resolve TMDB id to local imported movie id
+    candidates = {mid}
+    movies = _get_movies()
+    if mid in movies:
+        m = movies[mid]
+        if m.get("tmdb_id"): candidates.add(int(m["tmdb_id"]))
+    else:
+        # mid might be a TMDB id; find local movie row
+        for m in movies.values():
+            try:
+                if int(m.get("tmdb_id") or 0) == mid:
+                    candidates.add(int(m["movie_id"]))
+            except Exception:
+                pass
     if DB._connected:
         try:
-            DB._supabase.table("watchlist").delete().eq("user_id", user_id).eq("movie_id", int(movie_id)).execute()
+            for cid in candidates:
+                DB._supabase.table("watchlist").delete().eq("user_id", user_id).eq("movie_id", int(cid)).execute()
             return _get_watchlist_ids(user_id)
         except Exception:
             pass
-    WATCHLIST.setdefault(user_id, set()).discard(int(movie_id))
+    for cid in candidates:
+        WATCHLIST.setdefault(user_id, set()).discard(int(cid))
     return sorted(list(WATCHLIST.get(user_id, set())))
 
 
@@ -987,11 +1021,29 @@ def api_watchlist():
     ids = _get_watchlist_ids(user["id"])
     movies = _get_movies()
     items = []
+    out_ids = []
     for mid in ids:
         m = movies.get(int(mid))
         if m:
             items.append(m)
-    return jsonify({"user_id": user["id"], "watchlist": ids, "items": items})
+            out_ids.append(int(m.get("tmdb_id") or m.get("movie_id") or mid))
+            continue
+        # maybe it's a raw TMDB id saved in memory fallback
+        if TMDB_API_KEY:
+            try:
+                _, card = _tmdb_movie_full(int(mid))
+                items.append(card)
+                out_ids.append(int(card.get("tmdb_id") or mid))
+                continue
+            except Exception:
+                pass
+        out_ids.append(int(mid))
+    # dedupe ids while preserving order
+    seen=set(); deduped=[]
+    for x in out_ids:
+        if x in seen: continue
+        seen.add(x); deduped.append(x)
+    return jsonify({"user_id": user["id"], "watchlist": deduped, "items": items})
 
 
 @app.post("/api/watchlist")
