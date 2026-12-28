@@ -81,7 +81,7 @@ def _tmdb_movie_to_local(d, movie_id):
         "title": d.get("title") or d.get("name") or "Untitled",
         "genres": genres[:3],
         "poster_url": poster,
-        "description": overview[:300],
+        "description": (overview or "").strip(),
     }
     profile = {
         "year": int((d.get("release_date") or "0000")[:4] or 0),
@@ -597,7 +597,7 @@ def _tmdb_card(m):
         "genres": [g.get("name") for g in m.get("genres", [])] if isinstance(m.get("genres"), list) and m.get("genres") and isinstance(m.get("genres")[0], dict) else (m.get("genre_names") or []),
         "genre_ids": m.get("genre_ids") or [],
         "poster_url": (TMDB_IMG + m["poster_path"]) if m.get("poster_path") else "",
-        "description": (m.get("overview") or "")[:300],
+        "description": (m.get("overview") or "").strip(),
         "year": (m.get("release_date") or "")[:4],
     }
 
@@ -630,7 +630,7 @@ def api_tmdb_search():
                 "tmdb_id": m.get("id"),
                 "title": m.get("title"),
                 "year": (m.get("release_date") or "")[:4],
-                "overview": (m.get("overview") or "")[:180],
+                "overview": (m.get("overview") or "").strip(),
                 "poster_url": (TMDB_IMG + m["poster_path"]) if m.get("poster_path") else "",
             })
         return jsonify({"results": results, "error": None})
