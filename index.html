@@ -42,6 +42,8 @@
     .wl-item{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid rgba(255,255,255,.05);cursor:pointer}.wl-item:last-child{border-bottom:0}
     .wl-item img{width:38px;height:56px;object-fit:cover;border-radius:8px;background:#203946}.wl-item span{font-size:13px;line-height:1.3}
     .footer{margin-top:24px;padding:18px 20px;border-radius:16px;background:rgba(10,35,48,.7);border:1px solid var(--line);color:var(--muted)}
+    body.compact .movie-desc{display:none} body.compact .poster-wrap{aspect-ratio:2/2.6}
+    .watch-btn.active-route{background:rgba(45,212,191,.18);border-color:rgba(45,212,191,.45);color:#bff7ee}
     /* modal */
     .modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:1000;padding:20px;align-items:center;justify-content:center}
     .modal-card{max-width:520px;width:100%;background:#122f3d;border:1px solid rgba(255,255,255,.1);border-radius:20px;padding:24px;box-shadow:0 20px 50px rgba(0,0,0,.4)}
@@ -57,6 +59,15 @@
     <div class="brand">
       <div class="logo">M</div>
       <div><h2>MovieMind</h2><p>Find your next movie</p></div>
+    </div>
+
+    <div class="side-card">
+      <h3 class="side-title">Navigation</h3>
+      <div style="display:grid;gap:8px">
+        <button class="watch-btn" data-route="home">Home</button>
+        <button class="watch-btn" data-route="watchlist">Watchlist</button>
+        <button class="watch-btn" data-route="settings">Settings</button>
+      </div>
     </div>
 
     <div class="side-card" id="accountLoggedOut">
@@ -80,16 +91,11 @@
       <div id="watchlistList" class="muted">Log in to see your watchlist.</div>
     </div>
 
-    <div class="side-card">
-      <h3 class="side-title">Import from TMDB</h3>
-      <p class="muted" style="margin-top:0">Search TMDB and add a movie to your local catalog.</p>
-      <input id="tmdbSearchInput" placeholder="Search TMDB..." style="margin-bottom:8px" />
-      <button class="btn small ghost" id="tmdbSearchBtn" style="width:100%">Search TMDB</button>
-      <div id="tmdbResults" class="muted" style="margin-top:10px"></div>
-    </div>
+
   </aside>
 
   <main class="main">
+  <div id="page-home" class="page-view">
     <section class="hero">
       <span class="eyebrow">Movie recommendation app</span>
       <h1>Find a movie you’ll like</h1>
@@ -106,7 +112,7 @@
 
     <div class="section-title">
       <h2>Selected movie & recommendations</h2>
-      <p>Pick a movie from search, then adjust what matters most.</p>
+      <p>Pick a movie from search, then adjust what matters most. Click a card to open full details.</p>
     </div>
     <section class="panel">
       <div id="selectedMovie" class="muted">Search and select a movie to see recommendations.</div>
@@ -141,6 +147,58 @@
     <section class="panel">
       <div id="catalogScroll" class="hscroll"></div>
     </section>
+
+  </div>
+
+  <div id="page-movie" class="page-view" style="display:none">
+    <div class="section-title"><h2>Movie details</h2><p>Details and recommendations for the selected movie.</p></div>
+    <section class="panel">
+      <div id="moviePageContent" class="muted">Select a movie from Home.</div>
+      <div class="questions" id="moviePageQuestions" style="display:none;margin-top:14px">
+        <span class="muted" style="align-self:center">Fine-tune:</span>
+        <button class="watch-btn active" data-preset="balanced">Balanced</button>
+        <button class="watch-btn" data-preset="vibe">Same vibe/visuals</button>
+        <button class="watch-btn" data-preset="plot">Similar plot/themes</button>
+        <button class="watch-btn" data-preset="creator">Same creator/style</button>
+        <button class="watch-btn" data-preset="unusual">More unusual picks</button>
+      </div>
+      <div id="moviePageRecs" class="cards" style="margin-top:16px"></div>
+    </section>
+  </div>
+
+  <div id="page-watchlist" class="page-view" style="display:none">
+    <div class="section-title"><h2>My watchlist</h2><p>Movies you saved.</p></div>
+    <section class="panel">
+      <div id="watchlistPageList" class="cards"></div>
+    </section>
+  </div>
+
+  <div id="page-settings" class="page-view" style="display:none">
+    <div class="section-title"><h2>Settings</h2><p>Simple preferences for the app.</p></div>
+    <section class="panel">
+      <div style="max-width:520px;display:grid;gap:14px">
+        <div>
+          <label class="muted" style="display:block;margin-bottom:8px">Default recommendation preset</label>
+          <select id="settingDefaultPreset">
+            <option value="balanced">Balanced</option>
+            <option value="vibe">Same vibe/visuals</option>
+            <option value="plot">Similar plot/themes</option>
+            <option value="creator">Same creator/style</option>
+            <option value="unusual">More unusual picks</option>
+          </select>
+        </div>
+        <div>
+          <label class="muted" style="display:block;margin-bottom:8px">Compact cards</label>
+          <select id="settingCompact">
+            <option value="off">Off</option>
+            <option value="on">On</option>
+          </select>
+        </div>
+        <button class="btn small" id="saveSettingsBtn" style="width:160px">Save settings</button>
+        <div id="settingsStatus" class="muted"></div>
+      </div>
+    </section>
+  </div>
 
     <div class="footer">MovieMind — student project. Recommendations use enriched movie profiles and adjustable matching presets.<br><span style="opacity:.85">This product uses the TMDB API but is not endorsed or certified by TMDB.</span></div>
   </main>

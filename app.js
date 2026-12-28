@@ -80,6 +80,14 @@ function cardHtml(movie) {
 function renderCards(target, items) {
   target.innerHTML = items.map(cardHtml).join('') || '<div class="muted">No recommendations found.</div>';
   bindWatchButtons(target);
+  target.querySelectorAll('.movie-card').forEach((card, idx) => {
+    const m = items[idx];
+    card.style.cursor = 'pointer';
+    card.addEventListener('click', (e) => {
+      if (e.target.closest('[data-watch-id]')) return;
+      if (m) openMoviePage(m.movie_id || m.tmdb_id);
+    });
+  });
 }
 function bindWatchButtons(scope=document) {
   scope.querySelectorAll('[data-watch-id]').forEach(btn => {
@@ -251,6 +259,8 @@ function renderSelectedMovie(movie) {
       </div>
     </div>`;
   bindWatchButtons(selectedMovieEl);
+  selectedMovieEl.style.cursor = 'pointer';
+  selectedMovieEl.onclick = (e) => { if (e.target.closest('[data-watch-id]')) return; openMoviePage(movie.movie_id || movie.tmdb_id); };
   document.getElementById('followupQuestions').style.display = 'flex';
 }
 async function loadRecommendations() {
@@ -312,6 +322,7 @@ function wire() {
       document.querySelectorAll('[data-preset]').forEach(b => b.classList.toggle('active', b.getAttribute('data-preset') === contentPreset));
       if (selectedMovieId) await loadRecommendations();
       if (blendResults.innerHTML.trim()) { try { await blendMovies(); } catch {} }
+      if (location.hash === '#movie') { try { await renderMoviePage(); } catch {} }
     });
   });
   document.getElementById('blendBtn').addEventListener('click', blendMovies);
@@ -322,48 +333,108 @@ function wire() {
   document.getElementById('loginBtn').addEventListener('click', login);
   document.getElementById('registerBtn').addEventListener('click', register);
   document.getElementById('logoutBtn').addEventListener('click', logout);
-  const tmdbBtn = document.getElementById('tmdbSearchBtn');
-  if (tmdbBtn) tmdbBtn.addEventListener('click', searchTmdb);
-  const tmdbInput = document.getElementById('tmdbSearchInput');
-  if (tmdbInput) tmdbInput.addEventListener('keydown', (e)=>{ if(e.key==='Enter'){ e.preventDefault(); searchTmdb(); } });
+
 }
 
-async function searchTmdb() {
-  const q = document.getElementById('tmdbSearchInput').value.trim();
-  const target = document.getElementById('tmdbResults');
-  if (!q) { target.textContent = 'Type a movie name.'; return; }
-  target.textContent = 'Searching TMDB...';
-  try {
-    const data = await fetchJson(`/api/tmdb/search?q=${encodeURIComponent(q)}`);
-    const results = data.results || [];
-    if (!results.length) { target.textContent = data.error || 'No results.'; return; }
-    target.innerHTML = results.map(m => `
-      <div style="padding:8px 0;border-bottom:1px solid rgba(255,255,255,.06)">
-        <div style="font-size:13px"><strong>${esc(m.title||'')}</strong> <span class="muted">(${esc(m.year||'')})</span></div>
-        <button class="watch-btn" style="margin-top:6px" data-tmdb-import="${m.tmdb_id}">Import</button>
-      </div>`).join('');
-    target.querySelectorAll('[data-tmdb-import]').forEach(btn => btn.addEventListener('click', async () => {
-      const tmdbId = Number(btn.getAttribute('data-tmdb-import'));
-      btn.textContent = 'Importing...';
-      try {
-        const res = await fetchJson('/api/tmdb/import', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({tmdb_id: tmdbId}) });
-        btn.textContent = res.status === 'exists' ? 'Already in catalog' : 'Imported';
-        await loadMovies();
-        if (res.movie && res.movie.movie_id) selectMovie(res.movie.movie_id);
-      } catch (e) {
-        btn.textContent = 'Import failed';
-      }
-    }));
-  } catch (e) {
-    target.textContent = e.message || 'TMDB search failed.';
+
+function showPage(name) {
+  document.querySelectorAll('.page-view').forEach(p => p.style.display = 'none');
+  const el = document.getElementById(`page-${name}`);
+  if (el) el.style.display = 'block';
+  document.querySelectorAll('[data-route]').forEach(btn => btn.classList.toggle('active', btn.getAttribute('data-route') === name));
+  if (name === 'watchlist') renderWatchlistPage();
+  if (name === 'movie') renderMoviePage();
+}
+function routeFromHash() {
+  const h = (location.hash || '#home').replace('#','');
+  const name = ['home','movie','watchlist','settings'].includes(h) ? h : 'home';
+  showPage(name);
+}
+function openMoviePage(movieId) {
+  selectedMovieId = movieId;
+  location.hash = '#movie';
+}
+
+function renderWatchlistPage() {
+  const target = document.getElementById('watchlistPageList');
+  if (!target) return;
+  if (!authToken) { target.innerHTML = '<div class="muted">Log in to see your watchlist.</div>'; return; }
+  const list = [...watchlistIds].map(id => moviesById[id]).filter(Boolean);
+  if (!list.length) { target.innerHTML = '<div class="muted">No saved movies yet.</div>'; return; }
+  target.innerHTML = list.map(cardHtml).join('');
+  bindWatchButtons(target);
+  target.querySelectorAll('.movie-card').forEach((card, idx) => {
+    const m = list[idx];
+    if (m) card.style.cursor='pointer';
+    card.addEventListener('click', (e) => { if (e.target.closest('[data-watch-id]')) return; if (m) openMoviePage(m.movie_id || m.tmdb_id); });
+  });
+}
+
+async function renderMoviePage() {
+  const content = document.getElementById('moviePageContent');
+  const recs = document.getElementById('moviePageRecs');
+  const q = document.getElementById('moviePageQuestions');
+  if (!selectedMovieId) { content.innerHTML = '<div class="muted">Select a movie from Home.</div>'; recs.innerHTML=''; q.style.display='none'; return; }
+  let movie = moviesById[selectedMovieId];
+  if (tmdbMode) {
+    try { const data = await fetchJson(`/api/tmdb/movie/${selectedMovieId}`); movie = data.movie || movie; moviesById[selectedMovieId]=movie; } catch {}
   }
+  if (!movie) { content.innerHTML = '<div class="muted">Movie not found.</div>'; return; }
+  const inW = watchlistIds.has(Number(movie.movie_id || movie.tmdb_id));
+  content.innerHTML = `
+    <div class="selected">
+      <div class="poster-wrap"><img class="poster" src="${esc(posterUrl(movie))}" alt="${esc(movie.title)}" onerror="this.onerror=null;this.src='https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?w=500&auto=format&fit=crop';"></div>
+      <div>
+        <h3 style="margin:0 0 8px;font-size:30px">${esc(movie.title)}</h3>
+        <p class="muted" style="margin:0 0 10px;line-height:1.7">${esc(movie.description || '')}</p>
+        <div class="chips">${(movie.genres||[]).map(g=>`<span class="chip">${esc(g)}</span>`).join('')}</div>
+        <div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap">
+          <button class="watch-btn ${inW?'active':''}" data-watch-id="${movie.movie_id || movie.tmdb_id}">${inW?'♥ Saved to watchlist':'♡ Add to watchlist'}</button>
+          <button class="watch-btn" id="openOnHomeBtn">Back to Home</button>
+        </div>
+      </div>
+    </div>`;
+  bindWatchButtons(content);
+  const back = document.getElementById('openOnHomeBtn'); if (back) back.addEventListener('click', ()=>location.hash='#home');
+  q.style.display='flex';
+  try {
+    const url = tmdbMode
+      ? `/api/tmdb/recommend/${selectedMovieId}?top_n=10&preset=${encodeURIComponent(contentPreset)}`
+      : `/api/recommend/content/${selectedMovieId}?top_n=10&preset=${encodeURIComponent(contentPreset)}`;
+    const data = await fetchJson(url);
+    renderCards(recs, data.recommendations || []);
+  } catch { recs.innerHTML = '<div class="muted">Could not load recommendations.</div>'; }
 }
 
+function loadSettings() {
+  const preset = localStorage.getItem('settingDefaultPreset') || 'balanced';
+  const compact = localStorage.getItem('settingCompact') || 'off';
+  const p = document.getElementById('settingDefaultPreset'); if (p) p.value = preset;
+  const c = document.getElementById('settingCompact'); if (c) c.value = compact;
+  contentPreset = preset;
+  applySettings();
+}
+function applySettings() {
+  const compact = localStorage.getItem('settingCompact') || 'off';
+  document.body.classList.toggle('compact', compact === 'on');
+}
+function saveSettings() {
+  const preset = document.getElementById('settingDefaultPreset').value;
+  const compact = document.getElementById('settingCompact').value;
+  localStorage.setItem('settingDefaultPreset', preset);
+  localStorage.setItem('settingCompact', compact);
+  contentPreset = preset;
+  applySettings();
+  const s = document.getElementById('settingsStatus'); if (s) s.textContent = 'Settings saved.';
+}
 async function init() {
+  loadSettings();
   await loadMovies();
   wire();
   await restoreSession();
   await loadWatchlist();
-  if (movies.length) selectMovie(movies[0].movie_id);
+  if (movies.length) await selectMovie(movies[0].movie_id || movies[0].tmdb_id);
+  window.addEventListener('hashchange', routeFromHash);
+  routeFromHash();
 }
 init();
