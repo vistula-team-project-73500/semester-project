@@ -91,29 +91,34 @@ function renderCards(target, items) {
 }
 function bindWatchButtons(scope=document) {
   scope.querySelectorAll('[data-watch-id]').forEach(btn => {
-    btn.onclick = async () => {
+    btn.onclick = async (e) => {
+      e.preventDefault();
+      e.stopPropagation();
       const id = Number(btn.getAttribute('data-watch-id'));
       const adding = !watchlistIds.has(id);
-      if (!authToken) { openAuthModal('login'); return; }
+      if (!authToken) { status.textContent = 'Log in to save movies to your watchlist.'; openAuthModal('login'); return; }
       try {
-        let localId = id;
-        if (tmdbMode && adding) {
-          // ensure movie exists locally for watchlist storage
-          const imp = await fetchJson('/api/tmdb/import', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({tmdb_id: id}) });
-          localId = (imp.movie && imp.movie.movie_id) ? imp.movie.movie_id : id;
-        }
-        const res = await fetchJson(adding ? '/api/watchlist' : `/api/watchlist/${localId}`, {
+        const storeId = id; // use TMDB/local id directly (works in CSV fallback mode)
+        const res = await fetchJson(adding ? '/api/watchlist' : `/api/watchlist/${storeId}`, {
           method: adding ? 'POST' : 'DELETE',
           headers: authHeaders(),
-          body: adding ? JSON.stringify({ movie_id: localId }) : undefined
+          body: adding ? JSON.stringify({ movie_id: storeId }) : undefined
         });
-        watchlistIds = new Set((res.watchlist || []).map(Number));
-        if (tmdbMode) watchlistIds.add(id);
+        const ids = new Set((res.watchlist || []).map(Number));
+        watchlistIds = ids;
+        // keep movie in cache for watchlist display
+        if (tmdbMode && adding && !moviesById[id]) {
+          try { const d = await fetchJson(`/api/tmdb/movie/${id}`); if (d.movie) { moviesById[id]=d.movie; moviesById[d.movie.tmdb_id||id]=d.movie; } } catch {}
+        }
+        status.textContent = adding ? 'Added to watchlist.' : 'Removed from watchlist.';
       } catch (e) {
         console.warn(e);
+        status.textContent = 'Could not update watchlist. Please log in again and try once more.';
       }
       refreshWatchButtons();
       renderWatchlist();
+      if (location.hash === '#watchlist') renderWatchlistPage();
+      if (location.hash === '#movie') renderMoviePage();
     };
   });
 }
@@ -132,10 +137,21 @@ async function loadWatchlist() {
   try {
     const data = await fetchJson('/api/watchlist', { headers: authHeaders() });
     watchlistIds = new Set((data.watchlist || []).map(Number));
-    renderWatchlist(data.items || []);
   } catch {
-    watchlistIds = new Set(); target.innerHTML = 'Could not load watchlist.'; 
+    watchlistIds = new Set(); target.innerHTML = 'Could not load watchlist.'; renderAuthState(); return;
   }
+  // In TMDB mode, fetch details for watchlist ids not in local catalog
+  if (tmdbMode) {
+    for (const id of [...watchlistIds]) {
+      if (!moviesById[id]) {
+        try {
+          const d = await fetchJson(`/api/tmdb/movie/${id}`);
+          if (d.movie) { moviesById[id] = d.movie; moviesById[d.movie.tmdb_id||id] = d.movie; }
+        } catch {}
+      }
+    }
+  }
+  renderWatchlist();
   renderAuthState();
 }
 function renderWatchlist(items=null) {
@@ -365,7 +381,9 @@ function wire() {
   document.getElementById('loginBtn').addEventListener('click', login);
   document.getElementById('registerBtn').addEventListener('click', register);
   document.getElementById('logoutBtn').addEventListener('click', logout);
-
+  document.querySelectorAll('[data-route]').forEach(btn => btn.addEventListener('click', () => { location.hash = '#' + btn.getAttribute('data-route'); }));
+  const saveSettingsBtn = document.getElementById('saveSettingsBtn');
+  if (saveSettingsBtn) saveSettingsBtn.addEventListener('click', saveSettings);
 }
 
 
@@ -373,7 +391,7 @@ function showPage(name) {
   document.querySelectorAll('.page-view').forEach(p => p.style.display = 'none');
   const el = document.getElementById(`page-${name}`);
   if (el) el.style.display = 'block';
-  document.querySelectorAll('[data-route]').forEach(btn => btn.classList.toggle('active', btn.getAttribute('data-route') === name));
+  document.querySelectorAll('[data-route]').forEach(btn => { const on = btn.getAttribute('data-route') === name; btn.classList.toggle('active', on); btn.classList.toggle('active-route', on); });
   if (name === 'watchlist') renderWatchlistPage();
   if (name === 'movie') renderMoviePage();
 }
