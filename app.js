@@ -8,6 +8,15 @@ let authToken = localStorage.getItem('authToken') || '';
 let currentUser = null;
 let tmdbMode = false;
 
+const WATCHLIST_KEY = 'moviemind_watchlist';
+function loadLocalWatchlist() {
+  try { return new Set(JSON.parse(localStorage.getItem(WATCHLIST_KEY) || '[]').map(Number)); }
+  catch { return new Set(); }
+}
+function saveLocalWatchlist() {
+  localStorage.setItem(WATCHLIST_KEY, JSON.stringify([...watchlistIds]));
+}
+
 const searchInput = document.getElementById('movieSearch');
 const suggestions = document.getElementById('suggestions');
 const selectedMovieEl = document.getElementById('selectedMovie');
@@ -106,12 +115,20 @@ function bindWatchButtons(scope=document) {
         });
         const ids = new Set((res.watchlist || []).map(Number));
         watchlistIds = ids;
+        saveLocalWatchlist();
         // keep movie in cache for watchlist display
         if (tmdbMode && adding && !moviesById[id]) {
           try { const d = await fetchJson(`/api/tmdb/movie/${id}`); if (d.movie) { moviesById[id]=d.movie; moviesById[d.movie.tmdb_id||id]=d.movie; } } catch {}
         }
         status.textContent = adding ? 'Added to watchlist.' : 'Removed from watchlist.';
       } catch (e) {
+        if (adding) watchlistIds.add(id); else watchlistIds.delete(id);
+        saveLocalWatchlist();
+        refreshWatchButtons();
+        renderWatchlist();
+        if (location.hash === '#watchlist') renderWatchlistPage();
+        status.textContent = adding ? 'Saved locally (server watchlist unavailable).' : 'Removed locally.';
+        return;
         console.warn(e);
         status.textContent = 'Could not update watchlist. Please log in again and try once more.';
       }
@@ -133,24 +150,37 @@ function refreshWatchButtons() {
 
 async function loadWatchlist() {
   const target = document.getElementById('watchlistList');
-  if (!authToken) { watchlistIds = new Set(); target.innerHTML = 'Log in to see your watchlist.'; renderAuthState(); return; }
+  const local = loadLocalWatchlist();
+
+  if (!authToken) {
+    watchlistIds = local; // show local backup even if logged out
+    renderWatchlist();
+    renderAuthState();
+    return;
+  }
+
   try {
     const data = await fetchJson('/api/watchlist', { headers: authHeaders() });
-    watchlistIds = new Set((data.watchlist || []).map(Number));
+    const serverIds = new Set((data.watchlist || []).map(Number));
+    // merge server + local backup
+    watchlistIds = new Set([...serverIds, ...local]);
+    saveLocalWatchlist();
   } catch {
-    watchlistIds = new Set(); target.innerHTML = 'Could not load watchlist.'; renderAuthState(); return;
+    watchlistIds = local;
+    target.innerHTML = 'Could not load watchlist from server. Showing local saved movies.';
   }
-  // In TMDB mode, fetch details for watchlist ids not in local catalog
+
   if (tmdbMode) {
     for (const id of [...watchlistIds]) {
       if (!moviesById[id]) {
         try {
           const d = await fetchJson(`/api/tmdb/movie/${id}`);
-          if (d.movie) { moviesById[id] = d.movie; moviesById[d.movie.tmdb_id||id] = d.movie; }
+          if (d.movie) { moviesById[id] = d.movie; moviesById[d.movie.tmdb_id || id] = d.movie; }
         } catch {}
       }
     }
   }
+
   renderWatchlist();
   renderAuthState();
 }
