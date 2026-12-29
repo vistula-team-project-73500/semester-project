@@ -18,7 +18,7 @@ The project includes a Python/Flask backend, a simple frontend (HTML/CSS/JavaScr
 - **GitHub repository:** https://github.com/vistula-team-project-73500/semester-project
 - **Deployed app (Render):** https://semester-project-1izh.onrender.com/
 - **API health check:** https://semester-project-1izh.onrender.com/api/health
-- **Static demo (GitHub Pages):** https://vistula-team-project-73500.github.io/ml-recommendation-presentation/
+- **Static demo (GitHub Pages):**https://vistula-team-project-73500.github.io/ml_recommendation_systems/
 
 ## What the app can do
 
