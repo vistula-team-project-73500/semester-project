@@ -6,24 +6,21 @@ from collections import defaultdict
 from pathlib import Path
 from datetime import datetime
 
-# Try to import scikit-learn for TF-IDF, fall back to simple version
 try:
     from sklearn.feature_extraction.text import TfidfVectorizer
     SKLEARN_AVAILABLE = True
 except ImportError:
     SKLEARN_AVAILABLE = False
 
-# Project root detection (works both when recommender.py is in root or in src/)
 _THIS_DIR = Path(__file__).resolve().parent
 
 
 def _get_data_path(filename):
-    """Get absolute path to data file, works from any directory."""
     candidates = [
-        _THIS_DIR / "data" / filename,              # recommender.py in project root
-        _THIS_DIR.parent / "data" / filename,        # recommender.py in src/
-        _THIS_DIR.parent.parent / "data" / filename, # nested layout
-        Path.cwd() / "data" / filename,              # fallback: current working dir
+        _THIS_DIR / "data" / filename,
+        _THIS_DIR.parent / "data" / filename,
+        _THIS_DIR.parent.parent / "data" / filename,
+        Path.cwd() / "data" / filename,
     ]
     for p in candidates:
         if p.exists():
@@ -32,7 +29,6 @@ def _get_data_path(filename):
 
 
 def load_movie_profiles(path=None):
-    """Load enriched movie profiles (deep passport data) if available."""
     path = Path(path) if path else _get_data_path("movie_profiles.json")
     if not path.exists():
         return {}
@@ -44,7 +40,6 @@ def load_movie_profiles(path=None):
 
 
 def load_movies_from_csv(path=None):
-    """Load movies from CSV into a dict keyed by movie_id."""
     path = Path(path) if path else _get_data_path("movies.csv")
     movies = {}
     if not path.exists():
@@ -65,7 +60,6 @@ def load_movies_from_csv(path=None):
 
 
 def load_ratings_from_csv(path=None):
-    """Load ratings from CSV into a list of dicts."""
     path = Path(path) if path else _get_data_path("ratings.csv")
     ratings = []
     if not path.exists():
@@ -80,13 +74,7 @@ def load_ratings_from_csv(path=None):
     return ratings
 
 
-# ==========================================
-# DATABASE LAYER (PostgreSQL/Supabase)
-# ==========================================
-
 class DatabaseManager:
-    """Database manager for PostgreSQL/Supabase integration."""
-
     def __init__(self, supabase_url=None, supabase_key=None):
         self.supabase_url = supabase_url
         self.supabase_key = supabase_key
@@ -95,7 +83,6 @@ class DatabaseManager:
         self._last_error = None
 
     def connect(self):
-        """Connect to Supabase database."""
         try:
             if self.supabase_url and self.supabase_key:
                 from supabase import create_client
@@ -121,7 +108,6 @@ class DatabaseManager:
         return False
 
     def save_movie(self, title, genres, poster_url=None):
-        """Save a movie to the database using SQL INSERT."""
         if not self._connected:
             print("[info] Using memory storage (not connected to DB)")
             return {"id": hashlib.md5(title.encode()).hexdigest()[:8], "status": "fallback"}
@@ -138,7 +124,6 @@ class DatabaseManager:
             return {"id": hashlib.md5(title.encode()).hexdigest()[:8], "status": "fallback"}
 
     def get_all_movies(self):
-        """Get all movies using SQL SELECT."""
         if not self._connected:
             return self._fallback_movies()
 
@@ -152,7 +137,6 @@ class DatabaseManager:
             return self._fallback_movies()
 
     def get_movie_by_id(self, movie_id):
-        """Get a single movie by ID using SQL SELECT."""
         if not self._connected:
             return None
 
@@ -166,7 +150,6 @@ class DatabaseManager:
             return None
 
     def update_movie(self, movie_id, title, genres, poster_url=None):
-        """Update a movie using SQL UPDATE."""
         if not self._connected:
             return False
 
@@ -182,7 +165,6 @@ class DatabaseManager:
             return False
 
     def delete_movie(self, movie_id):
-        """Delete a movie using SQL DELETE."""
         if not self._connected:
             return False
 
@@ -194,7 +176,6 @@ class DatabaseManager:
             return False
 
     def _fallback_movies(self):
-        """Fallback: return movies from CSV if DB unavailable."""
         movies = []
         try:
             csv_path = _get_data_path("movies.csv")
@@ -213,20 +194,13 @@ class DatabaseManager:
             return []
 
 
-# ==========================================
-# AI INTEGRATION (Free Model APIs)
-# ==========================================
-
 class AIAssistant:
-    """AI integration using free tier APIs."""
-
     def __init__(self, api_key=None):
         self.api_key = api_key
         self.model_name = "free-t5"
         self.use_mock = api_key is None or api_key == "demo"
 
     def generate_summary(self, text, max_length=150):
-        """Generate a text summary using free AI model."""
         if self.use_mock:
             return self._mock_summary(text, max_length)
 
@@ -244,7 +218,6 @@ class AIAssistant:
             return self._mock_summary(text, max_length)
 
     def analyze_sentiment(self, text):
-        """Simple sentiment analysis."""
         if self.use_mock:
             return "neutral"
 
@@ -265,23 +238,16 @@ class AIAssistant:
             return "neutral"
 
     def _mock_summary(self, text, max_length):
-        """Mock summary for demo purposes."""
         if len(text) <= max_length:
             return text
         return text[:max_length] + "..."
 
 
-# ==========================================
-# MOVIE VECTOR REPRESENTATIONS
-# ==========================================
-
 def movie_genre_vector(movie):
-    """Create a genre-based vector for a movie."""
     return {genre: 1.0 for genre in movie.get("genres", [])}
 
 
 def movie_title_tfidf(movies_dataset):
-    """Create TF-IDF vectors from movie titles/descriptions."""
     items = list(movies_dataset.values()) if isinstance(movies_dataset, dict) else list(movies_dataset)
     if not SKLEARN_AVAILABLE:
         return _simple_title_vector(items)
@@ -301,7 +267,6 @@ def movie_title_tfidf(movies_dataset):
 
 
 def _simple_title_vector(movies_dataset):
-    """Simple title vector without scikit-learn."""
     items = list(movies_dataset.values()) if isinstance(movies_dataset, dict) else list(movies_dataset)
     vectors = {}
     for movie in items:
@@ -314,7 +279,6 @@ def _simple_title_vector(movies_dataset):
 
 
 def compute_cosine_similarity(vec_a, vec_b):
-    """Compute cosine similarity between two vectors."""
     if not vec_a or not vec_b:
         return 0.0
 
@@ -333,7 +297,6 @@ def compute_cosine_similarity(vec_a, vec_b):
 
 
 def _simple_title_based_similarity(target, movies_dataset, target_id=None):
-    """Simple title-based similarity without TF-IDF."""
     target_title = target.get("title", "").lower()
     target_words = set(target_title.split())
     target_id = target.get("movie_id", target_id)
@@ -357,7 +320,6 @@ def _simple_title_based_similarity(target, movies_dataset, target_id=None):
 
 
 def recommend_content_based_v2(movie_id, movies, top_n=10, min_score=3.0, use_ai=False):
-    """Advanced content-based recommendation with AI enhancement."""
     if movie_id not in movies:
         raise ValueError(f"Movie ID {movie_id} not found")
 
@@ -407,13 +369,7 @@ def recommend_content_based_v2(movie_id, movies, top_n=10, min_score=3.0, use_ai
     return scored[:top_n]
 
 
-# ==========================================
-# USER MANAGEMENT
-# ==========================================
-
 class UserManager:
-    """User management with authentication."""
-
     def __init__(self, db_manager=None):
         self.db = db_manager
         self.users = {}
@@ -427,7 +383,6 @@ class UserManager:
         return getattr(self.db, "_supabase", None) if self.db else None
 
     def register_user(self, username, email, password_hash):
-        """Register a new user."""
         try:
             user_id = hashlib.sha256(f"{username}_{datetime.now()}".encode()).hexdigest()[:12]
             user_data = {
@@ -451,7 +406,6 @@ class UserManager:
             return {"success": False, "error": str(e)}
 
     def login_user(self, username):
-        """Login a user and return user data."""
         for uid, user in self.users.items():
             if user["username"] == username:
                 return {"success": True, "user_id": uid, "user": user}
@@ -469,7 +423,6 @@ class UserManager:
         return {"success": False, "error": "User not found"}
 
     def toggle_favorite(self, user_id, movie_id):
-        """Toggle a movie as favorite for a user."""
         user = self._get_user(user_id)
         if not user:
             return False
@@ -505,13 +458,7 @@ class UserManager:
         return None
 
 
-# ==========================================
-# RECOMMENDATION ENGINE
-# ==========================================
-
 class RecommendationEngine:
-    """Advanced recommendation engine with multiple methods."""
-
     def __init__(self, movies, ratings, db_manager: DatabaseManager = None, ai_assistant: AIAssistant = None):
         if isinstance(movies, dict):
             self.movies = movies
@@ -542,7 +489,6 @@ class RecommendationEngine:
         self._precompute_vectors()
 
     def _precompute_vectors(self):
-        """Pre-compute genre and title vectors for all movies."""
         for movie_id, movie in self.movies.items():
             self.genre_vectors[movie_id] = movie_genre_vector(movie)
             title = movie.get("title", "").lower()
@@ -550,7 +496,6 @@ class RecommendationEngine:
             self.title_vectors[movie_id] = {word: words.count(word) for word in set(words)}
 
     def get_user_favorites(self, user_id):
-        """Get user's favorite movies."""
         if self.user_manager:
             user = self.user_manager._get_user(user_id)
             if user:
@@ -559,7 +504,6 @@ class RecommendationEngine:
         return []
 
     def set_user_favorites(self, user_id, movie_ids):
-        """Set user's favorite movies."""
         if not self.user_manager:
             return False
         user = self.user_manager._get_user(user_id)
@@ -580,7 +524,6 @@ class RecommendationEngine:
         return True
 
     def search_movies(self, query):
-        """Search movies by title, genre, or description."""
         if not query or not str(query).strip():
             return []
         q = str(query).strip().lower()
@@ -664,7 +607,6 @@ class RecommendationEngine:
         }
 
     def recommend_content_based(self, movie_id, top_n=10, min_score=3.0, weights=None):
-        """Content-based recommendation using multi-factor movie profiles."""
         if movie_id not in self.movies:
             return []
 
@@ -755,7 +697,6 @@ class RecommendationEngine:
         return scored[:top_n]
 
     def recommend_hybrid(self, user_id, top_n=10, seed_movie_id=None):
-        """Hybrid recommendation blending collaborative and content-based signals."""
         collab = self.recommend_collaborative(user_id, top_n=top_n * 2)
         if seed_movie_id is None:
             user_ratings = [r for r in self.ratings if r.get("user_id") == user_id]
@@ -831,7 +772,6 @@ class RecommendationEngine:
         return ranked[:top_n]
 
     def recommend_collaborative(self, user_id, top_n=10):
-        """Collaborative filtering based on similar users (rating-pattern cosine)."""
         user_ratings = self._user_rating_map()
         if user_id not in user_ratings:
             return self._popular_ranked(top_n=top_n)
@@ -890,7 +830,6 @@ class RecommendationEngine:
 
 
 def initialize_system(movies_path=None, ratings_path=None, api_key="demo"):
-    """Initialize recommendation engine and AI assistant from CSV files."""
     movies = load_movies_from_csv(movies_path)
     ratings = load_ratings_from_csv(ratings_path)
     db = DatabaseManager()

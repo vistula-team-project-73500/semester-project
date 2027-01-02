@@ -1,21 +1,15 @@
-"""Recommendation System Tests
-
-Comprehensive tests for the enhanced recommendation system.
-Tests cover: content-based, collaborative, hybrid, search, favorites,
-and evaluation metrics. All tests must pass for grade 5 eligibility.
-"""
-
 import sys
 import os
 import unittest
 from pathlib import Path
-
-# Add src directory to path
-file_dir = Path(__file__).resolve().parent
-sys.path.insert(0, str(file_dir.parent / "src"))
-
-from pathlib import Path
 import csv
+
+file_dir = Path(__file__).resolve().parent
+root_dir = file_dir.parent
+if (root_dir / "src" / "recommender.py").exists():
+    sys.path.insert(0, str(root_dir / "src"))
+else:
+    sys.path.insert(0, str(root_dir))
 
 from recommender import (
     load_movies_from_csv,
@@ -29,7 +23,6 @@ from recommender import (
 
 
 def load_test_data():
-    """Load test data from CSV files."""
     movies_path = Path(__file__).parent.parent / "data" / "movies.csv"
     ratings_path = Path(__file__).parent.parent / "data" / "ratings.csv"
 
@@ -40,7 +33,6 @@ def load_test_data():
 
 
 def test_basic_imports():
-    """Test that all required modules import correctly."""
     print("📦 Testing imports...")
 
     from recommender import (
@@ -58,23 +50,19 @@ def test_basic_imports():
 
 
 def test_movie_loading():
-    """Test that movies load correctly from CSV."""
     print("📽️ Testing movie loading...")
 
     movies_path = Path(__file__).parent.parent / "data" / "movies.csv"
     movies = load_movies_from_csv(movies_path)
 
-    # Expect at least the original 15 movies (dataset may grow)
     assert len(movies) >= 15, f"Expected at least 15 movies, got {len(movies)}"
 
-    # Test movie structure
     movie = list(movies.values())[0]
     assert "movie_id" in movie, "Missing movie_id"
     assert "title" in movie, "Missing title"
     assert "genres" in movie, "Missing genres"
     assert "poster_url" in movie, "Missing poster_url"
 
-    # Test a specific movie
     matrix = movies.get(1)
     assert matrix is not None, "Movie ID 1 (The Matrix) not found"
     assert matrix["title"] == "The Matrix", f"Expected 'The Matrix', got '{matrix['title']}'"
@@ -85,23 +73,19 @@ def test_movie_loading():
 
 
 def test_ratings_loading():
-    """Test that ratings load correctly from CSV."""
     print("⭐ Testing ratings loading...")
 
     ratings_path = Path(__file__).parent.parent / "data" / "ratings.csv"
     ratings = load_ratings_from_csv(ratings_path)
 
-    # Expect 33 ratings
     assert len(ratings) == 33, f"Expected 33 ratings, got {len(ratings)}"
 
-    # Test rating structure
     rating = ratings[0]
     assert "user_id" in rating, "Missing user_id"
     assert "movie_id" in rating, "Missing movie_id"
     assert "rating" in rating, "Missing rating"
     assert 1 <= rating["rating"] <= 5, f"Rating should be 1-5, got {rating['rating']}"
 
-    # Test user coverage
     user_ids = set(r["user_id"] for r in ratings)
     assert len(user_ids) >= 3, f"Expected at least 3 users, got {len(user_ids)}"
 
@@ -110,10 +94,8 @@ def test_ratings_loading():
 
 
 def test_cosine_similarity():
-    """Test cosine similarity computation."""
     print("📊 Testing cosine similarity...")
 
-    # Test with genre vectors
     vec_a = movie_genre_vector({"genres": ["Action", "Sci-Fi"]})
     vec_b = movie_genre_vector({"genres": ["Action", "Thriller"]})
 
@@ -121,7 +103,6 @@ def test_cosine_similarity():
     assert 0.0 <= sim <= 1.0, f"Similarity should be 0-1, got {sim}"
     assert sim > 0, "Action movies should have positive similarity"
 
-    # Test with orthogonal vectors
     vec_c = movie_genre_vector({"genres": ["Comedy", "Romance"]})
     sim_orth = compute_cosine_similarity(vec_a, vec_c)
     assert sim_orth >= 0, "Similarity should be non-negative"
@@ -132,16 +113,12 @@ def test_cosine_similarity():
 
 
 def test_simple_title_similarity():
-    """Test title-based similarity."""
     print("📝 Testing title similarity...")
 
-    # Test with available movies
     movies = load_movies_from_csv(Path(__file__).parent.parent / "data" / "movies.csv")
 
-    # Test the simple title similarity function
     result = _simple_title_based_similarity({"title": "The Matrix"}, movies)
 
-    # Should not crash
     assert isinstance(result, dict) or isinstance(result, float), "Title similarity should return numeric"
 
     print("   [ok] Title similarity computation works")
@@ -149,7 +126,6 @@ def test_simple_title_similarity():
 
 
 def _simple_title_based_similarity(target, movies_dataset):
-    """Simple title-based similarity without TF-IDF."""
     target_title = target.get("title", "").lower()
     target_words = set(target_title.split())
 
@@ -169,18 +145,15 @@ def _simple_title_based_similarity(target, movies_dataset):
 
 
 def test_recommendation_engine_creation():
-    """Test that the recommendation engine creates correctly."""
     print("⚙️ Testing recommendation engine creation...")
 
     movies, ratings = load_test_data()
     engine = RecommendationEngine(movies, ratings)
 
-    # Test that engine has required attributes
     assert engine is not None, "Engine creation failed"
     assert engine.movies is not None, "Engine movies not stored"
     assert engine.ratings is not None, "Engine ratings not stored"
 
-    # Test that we can access movies
     assert len(engine.movies) > 0, "Engine has no movies"
 
     print(f"   [ok] Recommendation engine created with {len(engine.movies)} movies")
@@ -188,20 +161,16 @@ def test_recommendation_engine_creation():
 
 
 def test_content_based_recommendations():
-    """Test content-based recommendations produce valid results."""
     print("🎬 Testing content-based recommendations...")
 
     movies, ratings = load_test_data()
     engine = RecommendationEngine(movies, ratings)
 
-    # Test with movie ID 1 (The Matrix)
     recs = engine.recommend_content_based(1, top_n=5)
 
-    # Should return recommendations
     assert len(recs) > 0, "Content-based should return recommendations"
     assert len(recs) <= 10, f"Should return at most 10, got {len(recs)}"
 
-    # Each recommendation should have required fields
     for rec in recs:
         assert "movie_id" in rec, "Missing movie_id in recommendation"
         assert "title" in rec, "Missing title in recommendation"
@@ -209,7 +178,6 @@ def test_content_based_recommendations():
         assert "reason" in rec, "Missing reason in recommendation"
         assert 1.0 <= rec["score"] <= 10.0, f"Score should be 1-10, got {rec['score']}"
 
-    # Should not recommend the same movie
     rec_titles = [r["title"] for r in recs]
     assert "The Matrix" not in rec_titles, "Should not recommend the same movie"
 
@@ -218,13 +186,11 @@ def test_content_based_recommendations():
 
 
 def test_collaborative_recommendations():
-    """Test collaborative filtering recommendations."""
     print("👥 Testing collaborative recommendations...")
 
     movies, ratings = load_test_data()
     engine = RecommendationEngine(movies, ratings)
 
-    # Test with user 1
     recs = engine.recommend_collaborative(1, top_n=5)
 
     assert len(recs) > 0, "Collaborative should return recommendations"
@@ -236,7 +202,6 @@ def test_collaborative_recommendations():
         assert "score" in rec, "Missing score"
         assert 1.0 <= rec["score"] <= 10.0, f"Score out of range: {rec['score']}"
 
-    # User 1 should get different recommendations than user 2
     recs_user2 = engine.recommend_collaborative(2, top_n=5)
     rec_titles = [r["title"] for r in recs]
     rec2_titles = [r["title"] for r in recs_user2]
@@ -246,19 +211,16 @@ def test_collaborative_recommendations():
 
 
 def test_hybrid_recommendations():
-    """Test hybrid recommendations combine both methods."""
     print("🔀 Testing hybrid recommendations...")
 
     movies, ratings = load_test_data()
     engine = RecommendationEngine(movies, ratings)
 
-    # Test hybrid
     recs = engine.recommend_hybrid(1, top_n=5)
 
     assert len(recs) > 0, "Hybrid should return recommendations"
     assert len(recs) <= 10, f"Should return at most 10, got {len(recs)}"
 
-    # Should be different from purely content-based or collaborative
     rec_titles = [r["title"] for r in recs]
 
     print(f"   [ok] Hybrid: {len(recs)} recommendations with mixed sources")
@@ -266,34 +228,44 @@ def test_hybrid_recommendations():
 
 
 def test_search_functionality():
-    """Test movie search functionality."""
     print("🔍 Testing search functionality...")
 
     movies, ratings = load_test_data()
     engine = RecommendationEngine(movies, ratings)
 
-    # Test search for known movie
     search_results = engine.search_movies("Matrix")
 
-    # Should find The Matrix
     matrix_found = any("Matrix" in r.get("title", "") for r in search_results)
     assert matrix_found, "Search should find The Matrix"
 
-    # Test search for genre
     thriller_results = engine.search_movies("Thriller")
 
     print(f"   [ok] Search: found {len(search_results)} results for 'Matrix'")
     return
 
 
+def test_edge_cases_empty_search_and_missing_movie():
+    print("🧪 Testing edge cases...")
+
+    movies, ratings = load_test_data()
+    engine = RecommendationEngine(movies, ratings)
+
+    empty_results = engine.search_movies("")
+    assert isinstance(empty_results, list) and len(empty_results) == 0, "Empty search should return []"
+
+    missing_recs = engine.recommend_content_based(-1, top_n=5)
+    assert isinstance(missing_recs, list) and len(missing_recs) == 0, "Missing movie should return []"
+
+    print("   [ok] Edge cases handled")
+    return
+
+
 def test_favorites_functionality():
-    """Test user favorites management."""
     print("⭐ Testing favorites functionality...")
 
     movies, ratings = load_test_data()
     engine = RecommendationEngine(movies, ratings)
 
-    # Test getting favorites (may be empty initially)
     favs = engine.get_user_favorites(1)
     assert favs is not None, "Favorites should return a list"
 
@@ -302,12 +274,10 @@ def test_favorites_functionality():
 
 
 def test_evaluation_metrics():
-    """Test system evaluation metrics."""
     print("📈 Testing evaluation metrics...")
 
     movies, ratings = load_test_data()
 
-    # Test evaluation function
     stats = evalute_recommendation_system(movies, ratings, user_id=1)
 
     assert "total_movies" in stats, "Missing total_movies in stats"
@@ -320,18 +290,14 @@ def test_evaluation_metrics():
 
 
 def test_ai_assistant():
-    """Test AI assistant features."""
     print("🤖 Testing AI assistant...")
 
-    # Test with demo key (no actual API key)
     ai = AIAssistant(api_key="demo")
 
-    # Test summary generation
     summary = ai.generate_summary("This is a test summary about movie recommendations", max_length=50)
     assert isinstance(summary, str), "Summary should be a string"
     assert len(summary) > 0, "Summary should not be empty"
 
-    # Test sentiment analysis
     sentiment = ai.analyze_sentiment("This movie was excellent!")
     assert sentiment in ["positive", "negative", "neutral"], f"Invalid sentiment: {sentiment}"
 
@@ -340,28 +306,21 @@ def test_ai_assistant():
 
 
 def evalute_recommendation_system(movies, ratings, user_id=1):
-    """Comprehensive evaluation of the recommendation system."""
     engine = RecommendationEngine(movies, ratings, db_manager=None, ai_assistant=AIAssistant())
 
-    # Test content-based
     content_recs = engine.recommend_content_based(list(movies.keys())[1] if movies else 1, top_n=5)
 
-    # Test collaborative
     collab_recs = engine.recommend_collaborative(user_id, top_n=5)
 
-    # Test hybrid
     hybrid_recs = engine.recommend_hybrid(user_id, top_n=5)
 
-    # Test search
     search_results = engine.search_movies("Matrix") if movies else []
 
-    # Test favorites
     if user_id and 1:
         favs = engine.get_user_favorites(user_id)
     else:
         favs = []
 
-    # Coverage stats
     total_movies = len(movies) if movies else 0
     all_recommended = set()
     for r in content_recs + collab_recs + hybrid_recs:
@@ -380,17 +339,14 @@ def evalute_recommendation_system(movies, ratings, user_id=1):
 
 
 def test_full_pipeline():
-    """Test the full end-to-end pipeline."""
     print("🔄 Testing full pipeline...")
 
     movies, ratings = load_test_data()
 
-    # Initialize system
     system = initialize_system()
     engine = system["engine"]
     ai = system["ai"]
 
-    # Run all recommendation methods
     content_recs = engine.recommend_content_based(1, top_n=3)
     collab_recs = engine.recommend_collaborative(1, top_n=3)
     hybrid_recs = engine.recommend_hybrid(1, top_n=5)
@@ -398,7 +354,6 @@ def test_full_pipeline():
     favs = engine.get_user_favorites(1)
     eval_stats = evalute_recommendation_system(movies, ratings, user_id=1)
 
-    # Verify all returned valid data
     assert len(content_recs) > 0, "Content recommendations failed"
     assert len(collab_recs) > 0, "Collaborative recommendations failed"
     assert len(hybrid_recs) > 0, "Hybrid recommendations failed"
@@ -410,7 +365,6 @@ def test_full_pipeline():
 
 
 def run_all_tests():
-    """Run all grade 5 tests and report results."""
     print("=" * 60)
     print("GRADE 5 RECOMMENDATION SYSTEM TEST SUITE")
     print("=" * 60)
@@ -426,6 +380,7 @@ def run_all_tests():
         ("Collaborative Recs", test_collaborative_recommendations),
         ("Hybrid Recs", test_hybrid_recommendations),
         ("Search Functionality", test_search_functionality),
+        ("Edge Cases", test_edge_cases_empty_search_and_missing_movie),
         ("Favorites Functionality", test_favorites_functionality),
         ("Evaluation Metrics", test_evaluation_metrics),
         ("AI Assistant", test_ai_assistant),
