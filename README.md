@@ -1,84 +1,100 @@
 ﻿# Movie Recommendation System (MovieMind)
 
-## Overview
+MovieMind is a full-stack semester project for movie discovery, user accounts, personal watchlists, and hybrid recommendations. It combines a Python/Flask REST API, an HTML/CSS/JavaScript frontend, Supabase (PostgreSQL) persistence, and local CSV/in-memory fallbacks so the application remains usable even without external credentials or optional ML packages.
 
-This is our semester project for the IT course. We built a movie recommendation web app where users can browse movies, create an account, save movies to a watchlist, and get recommendations.
-
-The project includes a Python/Flask backend, a simple frontend (HTML/CSS/JavaScript), a Supabase/PostgreSQL database option, and a CSV fallback so the app still works when the database is not configured.
-
-## Team
-
-| Student ID | Role | What I worked on |
-|---|---|---|
-| 73500 | Team member | Flask API, database setup (Supabase), recommendation logic, deployment, testing |
-| 72786 | Team member | Frontend, movie catalog/UI, testing, documentation |
+The public deployment is kept operational from submission (deadline: Saturday, January 2, 2027, 23:59 Warsaw time) until at least the final course grade is awarded.
 
 ## Live Links
 
-- **GitHub repository:** https://github.com/vistula-team-project-73500/semester-project
-- **Deployed app (Render):** https://semester-project-1izh.onrender.com/
-- **API health check:** https://semester-project-1izh.onrender.com/api/health
-- **Static demo (GitHub Pages):**https://vistula-team-project-73500.github.io/ml_recommendation_systems/
+- **Deployed Application (Render):** https://semester-project-1izh.onrender.com/
+- **API Health Check:** https://semester-project-1izh.onrender.com/api/health
+- **GitHub Repository:** https://github.com/vistula-team-project-73500/semester-project
+- **Static Demo (GitHub Pages):** https://vistula-team-project-73500.github.io/ml_recommendation_systems/
 
-## What the app can do
+## Team & Individual Contributions
 
-- Show a movie catalog (with posters and descriptions)
-- Recommend similar movies (content-based: genres + title/description keywords)
-- Recommend movies for a user profile (collaborative filtering based on ratings)
-- Show hybrid recommendations (mix of content + collaborative + popularity)
-- Register/login users (demo auth)
-- Save movies to a personal watchlist
-- Show personal recommendations based on watchlist (or popular picks for new users)
-- Work with Supabase/PostgreSQL, or fall back to CSV data if DB is not connected
+| Student ID | Role | Contributions |
+|---|---|---|
+| 73500 | Backend, ML, Database & Deployment | Flask REST API, Supabase/PostgreSQL schema and integration, recommendation engine (`recommender.py`), Render deployment, automated tests |
+| 72786 | Frontend, UI, QA & Documentation | Frontend interface (`index.html`, `app.js`), catalog presentation, test verification, documentation |
+
+## Key Features
+
+- Movie catalog with posters, genres, descriptions, and search across titles, genres, and descriptions
+- Content-based recommendations using multi-factor profiles, genre/text similarity, and safe fallbacks
+- Collaborative filtering based on user rating-pattern cosine similarity
+- Hybrid recommendations blending collaborative signals, content similarity, and popularity with cold-start handling
+- Demo user registration/login and personal watchlist management
+- Dual persistence mode: Supabase (PostgreSQL) with automatic CSV fallback and graceful degradation when optional dependencies (`scikit-learn`, `supabase`) are absent
+
+## Architecture
+
+```text
+[Browser: index.html + app.js]
+           │
+           ▼
+   [Flask REST API: app.py]
+      ├── RecommendationEngine (recommender.py)
+      │     ├── Content-based (profiles, genres, keywords)
+      │     ├── Collaborative (cosine similarity)
+      │     └── Hybrid (weighted blend + cold-start fallback)
+      ├── DatabaseManager (Supabase PostgreSQL  ──▶  CSV fallback)
+      └── AIAssistant (summary/sentiment with mock fallback)
+```
 
 ## Tech Stack
 
-- **Backend:** Python, Flask, Flask-CORS
+- **Backend:** Python, Flask, Flask-CORS, Gunicorn
 - **Frontend:** HTML, CSS, JavaScript
 - **Database:** Supabase (PostgreSQL) + CSV fallback
-- **Deployment:** Render
-- **Testing:** pytest / unittest
+- **Recommendation / ML:** Multi-factor movie profiles, cosine similarity, optional `scikit-learn` TF-IDF fallback
+- **Deployment:** Render (public subdomain)
+- **Testing:** Standalone test runner, `unittest`, optional `pytest`
 
 ## Project Structure
 
 ```text
 semester-project/
 ├── app.py                  # Flask API and routes
-├── recommender.py          # Recommendation logic
-├── index.html              # Frontend page
-├── app.js                  # Frontend logic
+├── recommender.py          # Recommendation engine, DB/AI wrappers, CSV loaders
+├── index.html              # Frontend entry page
+├── app.js                  # Frontend state and API calls
 ├── database.sql            # Supabase/PostgreSQL schema
 ├── requirements.txt        # Python dependencies
-├── render.yaml             # Render config
-├── Procfile                # Render start command
+├── render.yaml             # Render service configuration
+├── Procfile                # Process startup command
 ├── data/
 │   ├── movies.csv          # Movie catalog
-│   └── ratings.csv         # User ratings
-├── images/                 # Local poster images
+│   ├── ratings.csv         # User ratings dataset
+│   └── movie_profiles.json # Optional enriched movie profiles
+├── images/                 # Local poster assets
 ├── tests/
-│   └── test_recommender.py
+│   └── test_recommender.py # Unit and pipeline tests
 └── doc/
-    └── tests-passing.png
+    ├── tests-passing.png   # Test execution screenshot
+    └── app-catalog.png     # Running application screenshot
 ```
 
-## How to run locally
+## Local Setup & Run
 
-### 1. Clone the repo
+### 1. Clone the Repository
 
 ```bash
-git clone https://github.com/vistula-team-project-73500/semester-project.git
+git clone [https://github.com/vistula-team-project-73500/semester-project.git](https://github.com/vistula-team-project-73500/semester-project.git)
 cd semester-project
 ```
 
-### 2. Install dependencies
+### 2. Install Dependencies
 
 ```bash
 pip install -r requirements.txt
 ```
 
-### 3. (Optional) Configure Supabase
+`scikit-learn` and `supabase` are optional for offline checks; `recommender.py` falls back to CSV loading and non-TF-IDF similarity when they are not installed.
 
-Create a `config.json` file (or use environment variables):
+### 3. Configure Supabase (Optional)
+
+Create a local `config.json` (do not commit secrets) or set environment variables:
 
 ```json
 {
@@ -87,113 +103,108 @@ Create a `config.json` file (or use environment variables):
 }
 ```
 
-You can also set env vars:
+Environment variables:
 
 - `SUPABASE_URL`
 - `SUPABASE_KEY`
 
-If Supabase is not configured, the app uses local CSV files.
+1. Create a project in Supabase.
+2. Run `database.sql` in the SQL Editor.
+3. Copy the project URL and anon/public JWT key into `config.json` or hosting environment variables.
+4. Confirm `/api/health` reports `"database": "supabase"`.
 
-### 4. Run the app
+### 4. Start the Application
 
 ```bash
 python app.py
 ```
 
-Open:
+Endpoints:
 
 - http://127.0.0.1:5000/
 - http://127.0.0.1:5000/api/health
 
-## Supabase setup (optional but recommended)
+## Testing & Safe Evaluation Access
 
-1. Create a Supabase project.
-2. Open SQL Editor and run `database.sql`.
-3. Copy your project URL and anon key from Supabase settings.
-4. Add them to `config.json` or Render environment variables.
-
-> Note: for `supabase-py` in this project, use the Supabase **anon/public key** that works with the Python client (JWT format). After setup, `/api/health` should show `"database": "supabase"`.
-
-## API Endpoints
-
-### Main
-- `GET /api/health` - health/status
-- `GET /api/movies` - list movies
-- `GET /api/ratings` - list ratings
-- `GET /api/stats` - basic stats
-- `GET /api/search?q=...` - search movies
-
-### Recommendations
-- `GET /api/recommend/content/<movie_id>?top_n=10`
-- `GET /api/recommend/collaborative/<user_id>?top_n=10`
-- `GET /api/recommend/hybrid/<user_id>?top_n=10`
-- `GET /api/recommend/personal` (uses logged-in watchlist; cold-start fallback)
-
-### Auth / Watchlist
-- `POST /api/auth/register`
-- `POST /api/auth/login`
-- `GET /api/auth/me`
-- `GET /api/watchlist`
-- `POST /api/watchlist`
-- `DELETE /api/watchlist/<movie_id>`
-
-### Example
+Run the test suite directly (works without `pytest` installed):
 
 ```bash
-curl https://semester-project-1izh.onrender.com/api/recommend/content/1?top_n=5
+python tests/test_recommender.py
 ```
 
-Example response (shortened):
+Alternative runners:
+
+```bash
+python -m unittest discover -s tests -v
+python -m pytest tests/test_recommender.py -v
+```
+
+To review authenticated features (watchlist, personal recommendations) without exposing real credentials in the repository, use the demo registration/login flow directly in the deployed web UI.
+
+## Screenshots
+
+- Test suite execution:
+  ![Tests passing](doc/tests-passing.png)
+- Running application catalog and recommendations:
+  ![App catalog](doc/app-catalog.png)
+
+## REST API Reference
+
+### Core & Catalog
+
+- `GET /api/health` — service and database status
+- `GET /api/movies` — list movies
+- `GET /api/ratings` — list ratings
+- `GET /api/stats` — aggregate catalog/rating statistics
+- `GET /api/search?q=...` — search movies
+
+### Recommendations
+
+- `GET /api/recommend/content/<movie_id>?top_n=10` — content-based recommendations
+- `GET /api/recommend/collaborative/<user_id>?top_n=10` — collaborative recommendations
+- `GET /api/recommend/hybrid/<user_id>?top_n=10` — hybrid recommendations
+- `GET /api/recommend/personal` — watchlist-based recommendations with cold-start fallback
+
+### Auth & Watchlist
+
+- `POST /api/auth/register` — register demo account
+- `POST /api/auth/login` — sign in
+- `GET /api/auth/me` — current session profile
+- `GET /api/watchlist` — fetch saved movies
+- `POST /api/watchlist` — add movie to watchlist
+- `DELETE /api/watchlist/<movie_id>` — remove movie from watchlist
+
+### Example Request & Response
+
+```bash
+curl [https://semester-project-1izh.onrender.com/api/recommend/content/1?top_n=5](https://semester-project-1izh.onrender.com/api/recommend/content/1?top_n=5)
+```
 
 ```json
 {
   "movie": { "movie_id": 1, "title": "The Matrix" },
   "recommendations": [
-    { "movie_id": 3, "title": "Inception", "score": 7.4, "reason": "Similar genres, keywords, and description" }
+    {
+      "movie_id": 3,
+      "title": "Inception",
+      "score": 7.4,
+      "reason": "Similar genres, keywords, and description"
+    }
   ]
 }
 ```
 
-## How recommendations work (simple explanation)
-
-- **Content-based:** compares movies by genres and text (title/description keywords).
-- **Collaborative:** looks at users with similar rating patterns and recommends movies they liked.
-- **Hybrid:** combines both approaches, adds popularity for cold start, filters already seen/rated items, and tries to keep results diverse.
-
-## Tests
-
-Run tests locally:
-
-```bash
-python -m pytest tests/test_recommender.py -v
-```
-
-![Tests passing](doc/tests-passing.png)
-
 ## Deployment (Render)
 
-The app is deployed on Render:
+- **Build command:** `pip install -r requirements.txt`
+- **Start command:** `gunicorn app:app --bind 0.0.0.0:$PORT`
+- **Environment variables:**
+  - `SUPABASE_URL` (optional, enables PostgreSQL persistence)
+  - `SUPABASE_KEY` (optional, Supabase anon/public JWT key)
+  - `SECRET_KEY` (optional, token signing secret)
+  - `TMDB_API_KEY` (optional, enables TMDB search/import; never commit keys)
 
-- Build command: `pip install -r requirements.txt`
-- Start command: `gunicorn app:app --bind 0.0.0.0:$PORT`
+## Notes & Attribution
 
-Environment variables (if using Supabase):
-
-- `SUPABASE_URL`
-- `SUPABASE_KEY`
-- `SECRET_KEY` (optional, for auth token signing)
-- `TMDB_API_KEY` (optional, for TMDB search/import)
-
-## TMDB (optional)
-
-You can connect TMDB API for movie search/import.
-
-- Set `TMDB_API_KEY` in environment variables (do not commit the key).
-- Use the sidebar “Import from TMDB” box.
-- Attribution: This product uses the TMDB API but is not endorsed or certified by TMDB.
-
-## Notes
-
-- This project was made as a student team project.
-- If Supabase is not connected, the app still runs using CSV data.
-- Some poster images are local (`images/`), and the app is deployed so they load from the same project.
+- TMDB integration is optional: this product uses the TMDB API but is not endorsed or certified by TMDB.
+- Local poster assets live in `images/`, and CSV datasets live in `data/` so offline/fallback runs stay reproducible.
